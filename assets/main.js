@@ -49,16 +49,23 @@
 
 // ---------- Active nav link ----------
 (function () {
-  const path = location.pathname.split("/").pop() || "index.html";
+  // Compare full resolved paths, not just the last segment. Matching on the
+  // last segment alone marks "Blog" active on every directory index in the
+  // site (e.g. /projects/uk-electricity-map/), because both resolve to
+  // "index.html".
+  const normalise = p => p.replace(/index\.html$/, "");
+  const here = normalise(location.pathname);
+
   document.querySelectorAll(".nav__links a").forEach(a => {
     const href = a.getAttribute("href");
     if (!href) return;
-    const target = href.split("/").pop() || href;
-    if (href === path || target === path || (path === "" && href === "index.html")) {
+    const target = normalise(new URL(href, location.href).pathname);
+    if (target === here) a.classList.add("active");
+    // Any page inside /blog/ keeps the Blog link lit, including post.html.
+    // Resolve first: blog pages link to "index.html", not "blog/index.html".
+    if (here.includes("/blog/") && target.includes("/blog/")) {
       a.classList.add("active");
     }
-    // also activate blog link for blog/post.html
-    if (path === "post.html" && href.includes("blog")) a.classList.add("active");
   });
 })();
 
