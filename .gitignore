@@ -1,0 +1,20 @@
+# Dependencies for the one part of the site that has a build step
+# (apps/uk-electricity-map). Never commit these — they are ~245 MB and are
+# reinstalled with `npm install`.
+node_modules/
+
+# Vite caches and local build scratch
+.vite/
+*.tsbuildinfo
+
+# macOS
+.DS_Store
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+
+# Personal working files (not part of the live site)
+*.docx

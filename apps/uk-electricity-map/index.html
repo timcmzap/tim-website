@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How UK Business Electricity Works · Tim Maxwell</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <!--
+      In dev we pull in the real site stylesheet so the CSS custom properties
+      (--bg, --ink, --accent, the fonts) are identical to production. In the
+      built page the wrapper in /projects/uk-electricity-map/index.html loads
+      it from /assets/styles.css instead.
+    -->
+    <link rel="stylesheet" href="/site-assets/styles.css" />
+  </head>
+  <body>
+    <!-- Dev-only stand-ins for the site nav, so layout is representative. -->
+    <nav class="nav">
+      <div class="nav__inner">
+        <a class="nav__brand" href="/">tim<span>.</span></a>
+        <div class="nav__links">
+          <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div id="uk-electricity-map-root"></div>
+
+    <script>
+      // Mirrors assets/main.js so dev matches production theming.
+      (function () {
+        var root = document.documentElement;
+        var stored = localStorage.getItem('theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.setAttribute('data-theme', stored || (prefersDark ? 'dark' : 'light'));
+        document.addEventListener('click', function (e) {
+          if (!e.target.closest('[data-theme-toggle]')) return;
+          var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          localStorage.setItem('theme', next);
+        });
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
