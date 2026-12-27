@@ -1,0 +1,130 @@
+/**
+ * Geometry helpers. Everything is in metres and every UV is in metres too, so
+ * a brick is the same size on a cottage as on a turbine hall.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+export type V3 = THREE.Vector3;
+export const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const white = new THREE.Color(1, 1, 1);
+
+/** Give a geometry the exact attribute set the batcher needs. */
+function normalise(g: THREE.BufferGeometry, tint: THREE.Color): THREE.BufferGeometry {
+  const o = g.index ? g.toNonIndexed() : g;
+  if (!o.attributes.normal) o.computeVertexNormals();
+  const n = o.attributes.position.count;
+  if (!o.attributes.uv) o.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  if (!o.attributes.color) {
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { c[i * 3] = tint.r; c[i * 3 + 1] = tint.g; c[i * 3 + 2] = tint.b; }
+    o.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  }
+  for (const k of Object.keys(o.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) o.deleteAttribute(k);
+  o.morphAttributes = {};
+  return o;
+}
+
+/** Collects geometry per material and merges it into one draw call each. */
+export class Batch {
+  private parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+
+  /** Run `fn` with everything it adds placed at this position and heading. */
+  at(p: V3, rotY: number, fn: () => void, scale = 1) {
+    const m = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), rotY), v(scale, scale, scale));
+    this.stack.push(this.stack[this.stack.length - 1].clone().multiply(m));
+    fn();
+    this.stack.pop();
+  }
+
+  add(mat: THREE.Material, geo: THREE.BufferGeometry, tint: THREE.Color = white) {
+    const g = normalise(geo, tint);
+    g.applyMatrix4(this.stack[this.stack.length - 1]);
+    const list = this.parts.get(mat);
+    if (list) list.push(g); else this.parts.set(mat, [g]);
+    return this;
+  }
+
+  /** Merged geometry per material, for instancing. */
+  geometries(): { mat: THREE.Material; geo: THREE.BufferGeometry }[] {
+    return [...this.parts].map(([mat, gs]) => {
+      const geo = mergeGeometries(gs, false)!;
+      gs.forEach((g) => g.dispose());
+      return { mat, geo };
+    });
+  }
+
+  build(opts: { cast?: boolean; receive?: boolean } = {}): THREE.Group {
+    const group = new THREE.Group();
+    for (const { mat, geo } of this.geometries()) {
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = opts.cast ?? !(mat as THREE.MeshStandardMaterial).userData.noCast;
+      m.receiveShadow = opts.receive ?? true;
+      m.matrixAutoUpdate = false;
+      group.add(m);
+    }
+    return group;
+  }
+}
+
+/** Box with its base at y=0 (or centred if `centre`), UVs in metres. */
+export function box(w: number, h: number, d: number, x = 0, y = 0, z = 0, centre = false): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) {
+    const k = f * 4 + i;
+    uv.setXY(k, uv.getX(k) * dims[f][0], uv.getY(k) * dims[f][1]);
+  }
+  g.translate(x, centre ? y : y + h / 2, z);
+  return g;
+}
+
+export function cyl(rt: number, rb: number, h: number, seg = 16, x = 0, y = 0, z = 0, open = false): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const side = (seg + 1) * 2, c = Math.PI * 2 * Math.max(rt, rb);
+  for (let i = 0; i < uv.count; i++) i < side ? uv.setXY(i, uv.getX(i) * c, uv.getY(i) * h) : uv.setXY(i, uv.getX(i) * rt * 2, uv.getY(i) * rt * 2);
+  g.translate(x, y + h / 2, z);
+  return g;
+}
+
+/** Cylinder running between two points. */
+export function rod(a: V3, b: V3, r: number, seg = 8, r2 = r): THREE.BufferGeometry {
+  const d = b.clone().sub(a), len = d.length();
+  const g = cyl(r2, r, len, seg);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), d.normalize()));
+  g.translate(a.x, a.y, a.z);
+  return g;
+}
+
+/** Surface of revolution from [radius, height] pairs. */
+export function lathe(pts: [number, number][], seg = 24): THREE.BufferGeometry {
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y)), seg);
+}
+
+/** Flat polygon faces from corner lists (counter-clockwise seen from outside). */
+export function faces(polys: V3[][]): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], nor: number[] = [];
+  for (const p of polys) {
+    const u = p[1].clone().sub(p[0]).normalize();
+    const n = u.clone().cross(p[2].clone().sub(p[0])).normalize();
+    const w = n.clone().cross(u);
+    // Keep texture "up" pointing up the slope so tiles and bricks course level.
+    const flat = Math.abs(u.y) < 0.01;
+    for (let i = 1; i < p.length - 1; i++) for (const q of [p[0], p[i], p[i + 1]]) {
+      const r = q.clone().sub(p[0]);
+      pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z);
+      flat ? uv.push(r.dot(u), r.dot(w)) : uv.push(r.dot(w), r.dot(u));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+export const move = (g: THREE.BufferGeometry, x: number, y: number, z: number) => g.translate(x, y, z);
+export const col = (hex: string) => new THREE.Color(hex);

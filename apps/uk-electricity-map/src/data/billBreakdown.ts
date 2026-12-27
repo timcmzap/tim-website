@@ -1,140 +1,67 @@
 /**
- * ============================================================================
- * BILL ANATOMY — illustrative breakdown of a business electricity rate
- * ============================================================================
+ * BILL BREAKDOWN — an illustrative split of a business electricity rate.
  *
- * ⚠️  READ THIS BEFORE CHANGING ANYTHING ⚠️
+ * There is no official published breakdown of a non-domestic bill. This one is
+ * built from the bottom up for a notional site, using published rates where
+ * they exist, and it says which parts are estimates. The caveat is shown
+ * wherever the numbers are and must stay.
  *
- * There is no official published breakdown of a non-domestic electricity bill.
- * Ofgem publishes one for the domestic price cap, but the price cap does not
- * apply to businesses, and business rates vary enormously by size, voltage,
- * region, consumption shape and when the contract was struck. Anyone who shows
- * you a definitive pie chart of "the" business bill has made it up.
+ * The site: one 11 kV half-hourly supply, 1,000 MWh a year, smallest HV band.
  *
- * So this file is explicitly an ILLUSTRATIVE MODEL, and the UI labels it as
- * one. It exists to convey proportions — that wholesale energy is well under
- * half, that networks and policy together are the larger share — not to price
- * anybody's site. The `caveat` string below is rendered prominently in the
- * bill-anatomy view and must not be removed.
+ *   Renewables Obligation  0.472 ROC/MWh x £69.34            = 3.27p   published
+ *   CfD                    £5.529/MWh, Q4 2026               = 0.55p   published
+ *   Nuclear RAB            £3.754 rising to £5.151/MWh       = 0.45p   published
+ *   Capacity Market, FiT, AAHEDC                             ~ 1.5p    estimate
+ *   CCL                    2026/27 main rate                 = 0.80p   published
+ *   TNUoS                  £46.15/day x 365 / 1,000 MWh, plus
+ *                          the locational part               ~ 1.9p    part published
+ *   BSUoS                  reported £12.49/MWh, Oct 26-Mar 27 = 1.25p  secondary source
+ *   DUoS                   varies by region and time of use  ~ 2.4p    estimate
+ *   Metering                                                 ~ 0.25p   estimate
+ *   Supplier and broker                                      ~ 1.45p   estimate
+ *   Wholesale and losses   the remainder of 24p              ~ 10.3p   remainder
  *
- * HOW THE MODEL WAS BUILT
- * -----------------------
- * 1. The overall split is anchored on published market commentary that
- *    non-commodity costs make up roughly 60% of a typical 2026 business
- *    electricity bill, leaving roughly 40% for wholesale energy.
- * 2. CCL is calculated, not assumed: the 2026/27 main rate of 0.801p/kWh
- *    against an illustrative delivered rate of ~25p/kWh is ~3%.
- * 3. The remaining non-commodity share is apportioned across network, policy,
- *    balancing, metering and supplier elements in the order of magnitude these
- *    normally take on a half-hourly non-domestic bill.
- *
- * Percentages are of the delivered rate BEFORE VAT. VAT is then charged at 20%
- * on the whole lot (see the `vat` note below).
- *
- * TO UPDATE: change the percentages, update `verifiedOn`, and — if the basis
- * changes — update `method` and `caveat` too. Nothing else needs rebuilding.
+ * Total: 24p, close to the DESNZ Q3 2026 non-domestic average of 24.18p.
  */
 
+export type Basis = 'published' | 'part' | 'estimate';
 export type BillSegment = {
-  /** Matches a node id in content.ts, so a segment can link back into the scene. */
   nodeId: string;
   label: string;
-  /** Percentage of the delivered p/kWh rate, excluding VAT. Should total 100. */
+  /** Share of the rate before VAT. The segments total 100. */
   percent: number;
-  /** One line explaining what this segment pays for. */
   note: string;
-  /** CSS custom property or literal colour used for this segment. */
-  colorVar: string;
+  basis: Basis;
+  /** Shared by the bar, the arcs and the zones on the map. */
+  color: string;
 };
 
-export const billBreakdown: {
-  caveat: string;
-  method: string;
-  illustrativeRatePencePerKwh: number;
-  vat: string;
-  segments: BillSegment[];
-  source: string;
-  sourceLabel: string;
-  verifiedOn: string;
-} = {
+export const basisLabel: Record<Basis, string> = {
+  published: 'Mostly published rates',
+  part: 'Part published, part estimate',
+  estimate: 'Estimate',
+};
+
+export const billBreakdown = {
   caveat:
-    'Illustrative only. There is no official breakdown of a business electricity bill, and real proportions vary widely by site size, voltage, region, consumption shape and when the contract was signed. Use this to understand proportions, never to price a site.',
-
+    'No official breakdown of a business bill exists, and real proportions vary with size, voltage, region, pattern of use and the day the contract was signed. Use this to see what matters. Never use it to price a site.',
   method:
-    'Anchored on published commentary that non-commodity costs are around 60% of a typical 2026 business bill. CCL is calculated from the 2026/27 main rate of 0.801p/kWh against the illustrative delivered rate. Remaining non-commodity share apportioned across network, policy, balancing, metering and supplier elements.',
-
-  /** The notional delivered rate the percentages are expressed against, excluding VAT. */
-  illustrativeRatePencePerKwh: 25,
-
-  vat: 'VAT at 20% is charged on top of everything below, including the Climate Change Levy. A 5% reduced rate applies to qualifying use and to supplies of no more than 33 kWh per day or 1,000 kWh per month.',
-
+    'Built up for a notional 11 kV site using 1,000 MWh a year in the smallest high-voltage band. Renewables Obligation, CfD, nuclear RAB and CCL use published 2026/27 rates. Transmission uses NESO’s draft 2027/28 band tariff. Distribution, metering, supplier costs and the smaller levies are estimates, and wholesale is what remains of a 24p rate. That leaves about 10.3p for energy, which reflects contracts bought earlier: at late 2026 forward prices of 11.5p to 12.7p, a new contract would cost more and energy would be a larger share.',
+  ratePencePerKwh: 24,
+  vat: 'VAT at 20% is added to all of it, including the Climate Change Levy. Small supplies, up to 33 kWh a day or 1,000 kWh a month, pay 5% VAT and no CCL.',
   segments: [
-    {
-      nodeId: 'wholesale-market',
-      label: 'Wholesale energy',
-      percent: 40,
-      note: 'The electricity itself, bought forward by your supplier over months rather than on the day you use it.',
-      colorVar: 'var(--accent)',
-    },
-    {
-      nodeId: 'tnuos',
-      label: 'Transmission (TNUoS)',
-      percent: 13,
-      note: 'Building and maintaining the high-voltage network. The fastest-rising element on most business bills.',
-      colorVar: 'var(--accent-2)',
-    },
-    {
-      nodeId: 'duos',
-      label: 'Distribution (DUoS)',
-      percent: 12,
-      note: 'The local wires between the grid supply point and your building, including capacity charges.',
-      colorVar: '#E8833A',
-    },
-    {
-      nodeId: 'levies',
-      label: 'Policy levies',
-      percent: 20,
-      note: 'Contracts for Difference, the Renewables Obligation, Feed-in Tariffs, the Capacity Market and AAHEDC.',
-      colorVar: '#5B8C6A',
-    },
-    {
-      nodeId: 'bsuos',
-      label: 'Balancing (BSUoS)',
-      percent: 4,
-      note: 'The cost of keeping supply and demand matched second by second, including constraint payments.',
-      colorVar: '#4A7C9B',
-    },
-    {
-      nodeId: 'ccl-vat',
-      label: 'Climate Change Levy',
-      percent: 3,
-      note: '0.801p per kWh from April 2026. A 92% discount applies with a Climate Change Agreement.',
-      colorVar: '#8A6BA8',
-    },
-    {
-      nodeId: 'mop',
-      label: 'Metering and data',
-      percent: 2,
-      note: 'Meter operator, data collection and aggregation. Sometimes itemised, sometimes buried in the unit rate.',
-      colorVar: '#9B8579',
-    },
-    {
-      nodeId: 'supplier-quote',
-      label: 'Supplier margin, risk and broker commission',
-      percent: 6,
-      note: 'Shape, volume, credit and imbalance risk, the supplier\'s margin, and any broker uplift baked into the rate.',
-      colorVar: '#6E6259',
-    },
-  ],
-
-  source: 'https://www.gov.uk/guidance/climate-change-levy-rates',
-  sourceLabel:
-    'CCL rate: HMRC. Overall split: derived — see method and caveat above.',
-  verifiedOn: '2026-08-10',
+    { nodeId: 'wholesale-market', label: 'Wholesale energy', percent: 43, basis: 'estimate', color: '#E07A3F', note: 'The electricity itself, usually bought well ahead, including energy lost in the wires.' },
+    { nodeId: 'levies', label: 'Policy levies', percent: 24, basis: 'part', color: '#3E9B74', note: 'Renewables Obligation, Contracts for Difference, Capacity Market, nuclear RAB, Feed-in Tariffs and AAHEDC.' },
+    { nodeId: 'duos', label: 'Distribution (DUoS)', percent: 10, basis: 'estimate', color: '#D9A520', note: 'The local network, including the capacity charge. Depends heavily on region and time of use.' },
+    { nodeId: 'tnuos', label: 'Transmission (TNUoS)', percent: 8, basis: 'part', color: '#3F7FD6', note: 'The high-voltage grid. Mostly a fixed daily charge set by band, and rising.' },
+    { nodeId: 'bsuos', label: 'Balancing (BSUoS)', percent: 5, basis: 'part', color: '#8A63C7', note: 'NESO’s cost of keeping supply and demand matched and circuits within limits.' },
+    { nodeId: 'ccl-vat', label: 'Climate Change Levy', percent: 3, basis: 'published', color: '#C44E72', note: '0.801p per kWh in 2026/27, with 92% off under a Climate Change Agreement.' },
+    { nodeId: 'mop', label: 'Metering and data', percent: 1, basis: 'estimate', color: '#8D9499', note: 'Meter operator and data services, itemised or folded into the rate.' },
+    { nodeId: 'supplier', label: 'Supplier and broker', percent: 6, basis: 'estimate', color: '#6B6158', note: 'Operating cost, risk premium, margin and any broker commission.' },
+  ] as BillSegment[],
+  source: 'https://assets.publishing.service.gov.uk/media/6b2299f2151adcdc01d0c938/Quarterly_Energy_Prices_December_2026.pdf',
+  sourceLabel: 'Average rate: DESNZ, Quarterly Energy Prices, December 2026. Components: see method',
+  verifiedOn: '2026-12-27',
 };
 
-/** Sanity check used by the UI and by tests: segments must total 100%. */
-export const billSegmentTotal = billBreakdown.segments.reduce(
-  (sum, s) => sum + s.percent,
-  0,
-);
+export const segmentFor = (nodeId: string) => billBreakdown.segments.find((s) => s.nodeId === nodeId);

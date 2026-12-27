@@ -1,40 +1,48 @@
 /**
- * Shared types for the UK electricity map content.
+ * Shared types for the map's content.
  *
- * Kept in their own file so `content.ts` stays as close to pure prose as
- * possible — if you are here to edit copy, you want content.ts, not this file.
+ * Kept apart from the copy so physical.ts and commercial.ts stay as close to
+ * pure prose as possible. If you are here to edit words, open those instead.
  */
 
-export type Layer = 'physical' | 'commercial' | 'institutions' | 'bill';
+/** The two layers. Every topic belongs to exactly one of them. */
+export type Mode = 'physical' | 'commercial';
 
-export type Track = 'electron' | 'money';
+/** Inside the commercial layer: where the money goes, or who is responsible. */
+export type Lens = 'money' | 'who';
 
 export type Vec3 = [number, number, number];
 
 export type ContentNode = {
   /** Stable slug. Used in URLs (#hash), in relatedIds, and as the React key. */
   id: string;
+  mode: Mode;
+  /** Commercial topics only. */
+  lens?: Lens;
   title: string;
-  /** Which layer toggles this node appears under. A node can appear in several. */
-  layer: Layer[];
-  /** Present if this node is a numbered stop on one of the two guided tours. */
-  tourStop?: { track: Track; order: number };
-  /** Where the camera sits, and what it looks at, when this node is opened. */
-  camera: { position: Vec3; target: Vec3 };
-  /** Where the clickable hotspot marker floats in the scene. */
-  anchor: Vec3;
-  /** The main panel copy. Target 80–150 words. Plain English, no jargon unexplained. */
+  /** Two or three words for the marker on the map. */
+  short: string;
+  /** Second line of the marker: a voltage, a role, a share of the bill. */
+  tag?: string;
+  /** Position on this layer's guided tour, if it has one. */
+  stop?: number;
+  /** Camera and target in metres. Heights are above local ground (or sea level). */
+  view: { pos: Vec3; target: Vec3; fov?: number };
+  /** Marker position: x, height above ground, z. A stalk drops to the ground from it. */
+  pin: Vec3;
+  /** Headline numbers, shown as a small table above the text. */
+  facts?: { k: string; v: string }[];
+  /** Main copy, 80–150 words. */
   summary: string;
-  /** Optional "go deeper" expansion, shown behind a disclosure toggle. */
+  /** Optional second level, behind a disclosure toggle. */
   deeper?: string;
-  /** Terms defined inline in the panel, so a newcomer never hits an unexplained acronym. */
+  /** Terms defined where they are first needed. */
   jargon?: { term: string; plain: string }[];
-  /** Other node ids worth reading next. Rendered as links in the panel and the article. */
+  /** The topic on the other layer that shares this piece of infrastructure. */
+  mirror?: string;
   relatedIds?: string[];
-  /** Authoritative source for the claims in this node. Shown as a link in the panel footer. */
   source: string;
-  /** Human-readable label for the source link. */
   sourceLabel: string;
-  /** ISO date the claims were last checked against the source. Rendered as "Last verified". */
+  /** ISO date the claims were last checked against the source. Shown to readers. */
   verifiedOn: string;
 };

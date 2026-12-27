@@ -1,234 +1,101 @@
-import { useEffect, useState } from 'react';
-import { content, nodeById, tourFor } from '../data/content';
+import { useEffect, useState, type RefObject } from 'react';
+import { content, layers, nodeById, sections, tourFor } from '../data/content';
 import { billBreakdown } from '../data/billBreakdown';
-import type { Layer } from '../data/types';
+import { TIES, VOLTAGES } from '../data/voltages';
+import type { Mode } from '../data/types';
 import { useStore } from '../store';
 
-const LAYERS: { id: Layer; label: string; hint: string }[] = [
-  { id: 'physical', label: 'Physical', hint: 'Infrastructure and power flow' },
-  { id: 'commercial', label: 'Commercial', hint: 'Contracts, trading and money flow' },
-  { id: 'institutions', label: 'Institutions', hint: 'Who governs and operates each part' },
-  { id: 'bill', label: 'Bill anatomy', hint: 'Where each penny of the rate goes' },
-];
-
-export function LayerToggles() {
-  const layer = useStore((s) => s.layer);
-  const setLayer = useStore((s) => s.setLayer);
-
+/** The one big choice on the page. */
+export function LayerSwitch() {
+  const { mode, setMode, lens, setLens } = useStore();
   return (
-    <div className="uem-layers" role="group" aria-label="Map layer">
-      {LAYERS.map((l) => (
-        <button
-          key={l.id}
-          className={`uem-chip ${layer === l.id ? 'is-active' : ''}`}
-          aria-pressed={layer === l.id}
-          title={l.hint}
-          onClick={() => setLayer(l.id)}
-        >
-          {l.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function TourControls() {
-  const track = useStore((s) => s.track);
-  const stopIndex = useStore((s) => s.stopIndex);
-  const activeId = useStore((s) => s.activeId);
-  const startTour = useStore((s) => s.startTour);
-  const exitTour = useStore((s) => s.exitTour);
-  const goToStop = useStore((s) => s.goToStop);
-  const [listOpen, setListOpen] = useState(false);
-
-  const stops = track ? tourFor(track) : [];
-  const onStop = track ? stops[stopIndex]?.id === activeId : false;
-
-  return (
-    <div className="uem-tourbar">
-      <div className="uem-tourbar__tracks" role="group" aria-label="Guided tour">
-        <button
-          className={`uem-chip ${track === 'electron' ? 'is-active' : ''}`}
-          aria-pressed={track === 'electron'}
-          onClick={() => startTour('electron')}
-        >
-          Follow the electron
-        </button>
-        <button
-          className={`uem-chip ${track === 'money' ? 'is-active' : ''}`}
-          aria-pressed={track === 'money'}
-          onClick={() => startTour('money')}
-        >
-          Follow the money
-        </button>
-        {track && (
-          <button className="uem-chip uem-chip--quiet" onClick={exitTour}>
-            Explore freely
-          </button>
-        )}
+    <div className="uem-switchgroup">
+      <div className="uem-switch" role="group" aria-label="Layer">
+        {(['physical', 'commercial'] as Mode[]).map((m) => (
+          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}><strong>{layers[m].title}</strong><span>{layers[m].blurb}</span></button>
+        ))}
       </div>
-
-      {track && (
-        <div className="uem-tourbar__progress">
-          <div
-            className="uem-progress"
-            role="progressbar"
-            aria-valuemin={1}
-            aria-valuemax={stops.length}
-            aria-valuenow={stopIndex + 1}
-            aria-label="Tour progress"
-          >
-            <span style={{ width: `${((stopIndex + 1) / stops.length) * 100}%` }} />
-          </div>
-
-          <button
-            className="uem-chip uem-chip--quiet"
-            aria-expanded={listOpen}
-            onClick={() => setListOpen((v) => !v)}
-          >
-            Stop {stopIndex + 1} of {stops.length} ▾
-          </button>
-
-          {!onStop && (
-            <button className="uem-chip" onClick={() => goToStop(stopIndex)}>
-              Rejoin tour
-            </button>
-          )}
-
-          {listOpen && (
-            <ol className="uem-jumplist">
-              {stops.map((s, i) => (
-                <li key={s.id}>
-                  <button
-                    className={i === stopIndex ? 'is-current' : ''}
-                    onClick={() => {
-                      goToStop(i);
-                      setListOpen(false);
-                    }}
-                  >
-                    <span className="uem-jumplist__num">{i + 1}</span>
-                    {s.title}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
+      {mode === 'commercial' && (
+        <div className="uem-lens" role="group" aria-label="Show">
+          <button aria-pressed={lens === 'money'} onClick={() => setLens('money')}>Where the money goes</button>
+          <button aria-pressed={lens === 'who'} onClick={() => setLens('who')}>Who does what</button>
         </div>
       )}
     </div>
   );
 }
 
-/**
- * The bill-anatomy stacked bar. Each segment is a button that opens the node
- * responsible for that cost, which is the whole point of the layer: every
- * slice of the bill traces back to a thing in the landscape.
- */
-export function BillBar() {
-  const layer = useStore((s) => s.layer);
-  const activeId = useStore((s) => s.activeId);
-  const openNode = useStore((s) => s.openNode);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    if (layer === 'bill') {
-      const id = requestAnimationFrame(() => setMounted(true));
-      return () => cancelAnimationFrame(id);
-    }
-    setMounted(false);
-    return undefined;
-  }, [layer]);
-
-  if (layer !== 'bill') return null;
-
+export function TourBar() {
+  const { mode, touring, stopIndex, activeId, startTour, exitTour, goToStop } = useStore();
+  const stops = tourFor(mode), away = touring && stops[stopIndex]?.id !== activeId;
+  if (!touring) return <button className="uem-btn uem-btn--primary uem-tourstart" onClick={() => startTour()}>{layers[mode].tour}<small>{stops.length} stops</small></button>;
   return (
-    <div className="uem-bill">
-      <div className="uem-bill__head">
-        <strong>Where a business electricity rate goes</strong>
-        <span className="uem-bill__caveat">Illustrative — see method below the map</span>
-      </div>
-
-      <div className="uem-bill__bar" role="list">
-        {billBreakdown.segments.map((s) => {
-          const node = nodeById(s.nodeId);
-          return (
-            <button
-              key={s.nodeId}
-              role="listitem"
-              className={`uem-bill__seg ${activeId === s.nodeId ? 'is-active' : ''}`}
-              style={{
-                width: mounted ? `${s.percent}%` : '0%',
-                background: s.colorVar,
-              }}
-              title={`${s.label} — ${s.percent}%`}
-              aria-label={`${s.label}, ${s.percent} percent. Opens ${node?.title ?? s.label}.`}
-              onClick={() => openNode(s.nodeId)}
-            >
-              <span className="uem-bill__pct">{s.percent}%</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <ul className="uem-bill__key">
-        {billBreakdown.segments.map((s) => (
-          <li key={s.nodeId}>
-            <span className="uem-bill__swatch" style={{ background: s.colorVar }} />
-            {s.label}
-          </li>
-        ))}
-      </ul>
+    <div className="uem-tour">
+      {away ? <button className="uem-btn uem-btn--primary" onClick={() => goToStop(stopIndex)}>Resume at stop {stopIndex + 1}</button> : <span className="uem-tour__label">{layers[mode].tour}</span>}
+      <button className="uem-textbtn" onClick={exitTour}>End tour</button>
     </div>
   );
 }
 
-/**
- * Keyboard route into every hotspot.
- *
- * A canvas cannot be tabbed through, so this list is the real focus order:
- * tour stops first, in tour order, then the rest. Visually compact but never
- * hidden from assistive technology.
- */
-export function HotspotList() {
-  const layer = useStore((s) => s.layer);
-  const activeId = useStore((s) => s.activeId);
-  const openNode = useStore((s) => s.openNode);
-
-  const effective = layer === 'bill' ? 'commercial' : layer;
-  const visible = content
-    .filter((n) => n.layer.includes(effective))
-    .sort((a, b) => {
-      const ao = a.tourStop?.order ?? 99;
-      const bo = b.tourStop?.order ?? 99;
-      return ao - bo;
-    });
-
+function BillBar() {
+  const { activeId, openNode } = useStore(), seg = billBreakdown.segments, lit = seg.find((s) => s.nodeId === activeId);
   return (
-    <details className="uem-hotspotlist">
-      <summary>All {visible.length} points in this layer</summary>
-      <ul>
-        {visible.map((n) => (
-          <li key={n.id}>
-            <button
-              className={activeId === n.id ? 'is-current' : ''}
-              onClick={() => openNode(n.id)}
-            >
-              {n.title}
-            </button>
-          </li>
+    <div className="uem-key uem-key--bill uem-ui">
+      <p className="uem-key__title">Where {billBreakdown.ratePencePerKwh}p per kWh goes <span>Illustrative, before VAT</span></p>
+      <div className="uem-bill">
+        {seg.map((s) => (
+          <button key={s.nodeId} style={{ flexGrow: s.percent, ['--c' as never]: s.color }} className={activeId === s.nodeId ? 'is-active' : lit ? 'is-dim' : ''} title={`${s.label}: ${s.percent}%`} aria-label={`${s.label}, ${s.percent} percent. Open topic.`} onClick={() => openNode(s.nodeId)}>{s.percent >= 5 ? `${s.percent}%` : ''}</button>
         ))}
-      </ul>
-    </details>
+      </div>
+      <ul>{seg.map((s) => <li key={s.nodeId}><i style={{ background: s.color }} />{s.label}</li>)}</ul>
+    </div>
   );
 }
 
-/** Announces the active topic when the tour advances. */
+/** Whatever explains the colours on screen. */
+export function Key() {
+  const { mode, lens } = useStore();
+  if (mode === 'commercial' && lens === 'money') return <BillBar />;
+  const rows = mode === 'physical' ? Object.values(VOLTAGES) : Object.values(TIES);
+  return (
+    <div className="uem-key uem-ui">
+      <ul>{rows.map((r) => <li key={r.label}><i style={{ background: r.color }} />{r.label}</li>)}</ul>
+      {mode === 'physical' && <p>Pulses show which way power is flowing. Dashed lines are buried or under the sea.</p>}
+    </div>
+  );
+}
+
+const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+
+export function Tools({ wrap }: { wrap: RefObject<HTMLDivElement> }) {
+  const { mode, activeId, clean, setClean, home, openNode } = useStore(), [list, setList] = useState(false), [full, setFull] = useState(false);
+  useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
+  useEffect(() => { if (!list) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setList(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [list]);
+  const canFull = typeof document !== 'undefined' && document.fullscreenEnabled;
+  return (
+    <div className="uem-tools uem-ui">
+      {list && !clean && (
+        <div className="uem-list" role="dialog" aria-label="All topics">
+          {(['physical', 'commercial'] as Mode[]).map((m) => (
+            <div key={m} className={m === mode ? 'is-here' : ''}>
+              <h3>{layers[m].title}</h3>
+              {sections.filter((s) => s.mode === m).map((s) => <div key={s.id}><h4>{s.title}</h4><ul>{s.nodeIds.map((id) => <li key={id}><button aria-current={id === activeId} onClick={() => { openNode(id); setList(false); }}>{nodeById(id)!.title}</button></li>)}</ul></div>)}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="uem-tools__row">
+        {!clean && <button onClick={() => setList((v) => !v)} aria-expanded={list}><Icon d="M4 6h16M4 12h16M4 18h10" /><span>Topics ({content.length})</span></button>}
+        {!clean && <button onClick={home} title="Back to the overview"><Icon d="M4 11l8-7 8 7v9H4z" /><span>Overview</span></button>}
+        <button onClick={() => { setList(false); setClean(!clean); }} aria-pressed={clean} title={clean ? 'Show markers' : 'Hide markers'}><Icon d={clean ? 'M4 4l16 16M10 6a9 9 0 0 1 11 6 13 13 0 0 1-3 4M6 8a13 13 0 0 0-3 4 9 9 0 0 0 12 5' : 'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5'} /><span>{clean ? 'Show markers' : 'Just the view'}</span></button>
+        {canFull && <button onClick={() => (full ? document.exitFullscreen() : wrap.current?.requestFullscreen())} title="Full screen"><Icon d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} /><span>{full ? 'Exit' : 'Full screen'}</span></button>}
+      </div>
+    </div>
+  );
+}
+
+/** Announces the topic when it changes. The panel itself holds the text. */
 export function LiveRegion() {
-  const activeId = useStore((s) => s.activeId);
-  const node = activeId ? nodeById(activeId) : null;
-  return (
-    <div className="uem-sr-only" role="status" aria-live="polite" aria-atomic="true">
-      {node ? `${node.title}. ${node.summary}` : ''}
-    </div>
-  );
+  const { activeId, mode, touring, stopIndex } = useStore(), n = nodeById(activeId);
+  return <div className="uem-sr-only" role="status" aria-live="polite">{n ? `${layers[mode].title} layer. ${touring ? `Stop ${stopIndex + 1} of ${tourFor(mode).length}. ` : ''}${n.title}.` : `${layers[mode].title} layer.`}</div>;
 }

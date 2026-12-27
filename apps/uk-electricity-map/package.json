@@ -6,7 +6,7 @@
   "description": "Interactive 3D explainer: how UK business electricity works. Builds into timcmaxwell.com/projects/uk-electricity-map/",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node tools/check-lazy.mjs",
+    "build": "node tools/check-content.mjs && tsc --noEmit && vite build && node tools/check-lazy.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:lazy": "node tools/check-lazy.mjs"

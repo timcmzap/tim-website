@@ -19,20 +19,36 @@ when it changes.
 ```
 apps/uk-electricity-map/          ← source (this directory)
   src/
-    data/
-      content.ts                  ← ALL the copy. 37 topics. Edit this.
-      billBreakdown.ts            ← bill-anatomy percentages. Edit this.
+    data/                         ← ALL the copy. Edit here.
+      physical.ts                 ← 17 topics on the physical layer
+      commercial.ts               ← 28 topics on the commercial layer
+      content.ts                  ← section order, layer titles, the scale note
+      billBreakdown.ts            ← the illustrative 24p bill
+      voltages.ts                 ← colours and labels for the map keys
       types.ts                    ← the shape of a topic
-    components/                   ← panel, controls, article, poster
-    scene/                        ← the 3D diorama
-    store.ts                      ← app state (zustand)
-    hooks.ts                      ← theme, reduced motion, mobile, WebGL probe
-  tools/make-preview.py           ← regenerates the social preview image
-  index.html                      ← dev shell only (discarded at build)
+    components/                   ← page, panel, controls, markers, article
+    scene/
+      Scene.tsx                   ← camera, render loop, adaptive resolution
+      overlay.ts                  ← power flows, payment arcs, charge corridors
+      pins.ts                     ← marker placement and overlap rules
+    world/                        ← the landscape. 1 unit = 1 metre.
+      plan.ts                     ← where everything is: sites, roads, lines
+      land.ts sky.ts sea.ts veg.ts        ← ground, sky, water, trees and hedges
+      steel.ts                    ← pylons, insulators, conductors
+      wind.ts plants.ts subs.ts town.ts estate.ts cars.ts
+      textures.ts materials.ts    ← every texture is generated in code
+      patch.ts post.ts            ← haze, cloud shadows, film curve, bloom
+    assets/                       ← the two poster images
+  tools/
+    check-content.mjs             ← ids, links, tours, word counts, bill = 100%
+    check-lazy.mjs                ← three.js must stay out of the first load
+    shots.mjs                     ← repeatable screenshots with the real GPU
+    make-preview.py               ← resizes the share image
   wrapper.html                    ← the real page: site nav, footer, meta tags
+  index.html                      ← dev shell only (discarded at build)
 
 projects/uk-electricity-map/      ← BUILD OUTPUT. Do not hand-edit.
-TODO-VERIFY.md                    ← claims that could not be sourced (repo root)
+TODO-VERIFY.md                    ← claims that need a better source (repo root)
 ```
 
 ## Local development
@@ -53,44 +69,35 @@ design system and theme toggle behave exactly as they do in production.
 
 ## Editing the content
 
-**All prose lives in `src/data/content.ts`.** No copy is embedded in any
-component. Each topic is one object:
+No explanatory copy lives in a component. Each topic is one object:
 
 ```ts
 {
-  id: 'tnuos',                       // stable slug — used in #hash links
+  id: 'tnuos',                       // stable slug, used in #hash links
+  mode: 'commercial',                // the one layer it belongs to
+  lens: 'money',                     // commercial only: 'money' or 'who'
   title: 'TNUoS: paying for the pylons',
-  layer: ['commercial', 'bill'],     // which layer toggles it appears under
-  tourStop: { track: 'money', order: 8 },   // optional: a numbered tour stop
-  camera: { position: [...], target: [...] },
-  anchor: [x, y, z],                 // where the marker floats in the scene
-  summary: '...',                    // 80–150 words, plain English
-  deeper: '...',                     // optional "Go deeper" expansion
-  jargon: [{ term: 'TNUoS', plain: '...' }],
-  relatedIds: ['transmission-network'],
-  source: 'https://...',             // primary source
-  sourceLabel: 'NESO, ...',
-  verifiedOn: '2026-08-10',          // ISO date you last checked it
+  short: 'Transmission charge',      // marker label
+  tag: 'TNUoS',                      // small second line on the marker
+  stop: 8,                           // optional: place in that layer's tour
+  view: { pos: [x, y, z], target: [x, y, z], fov: 44 },  // y is height above ground
+  pin: [x, heightAboveGround, z],
+  facts: [{ k: 'By 2031/32', v: '£13.8bn (forecast)' }],
+  summary: '...',                    // 70–150 words
+  deeper: '...', jargon: [...],
+  mirror: 'transmission-network',    // the same place on the other layer
+  relatedIds: ['network-owners'],
+  source: 'https://...', sourceLabel: 'NESO, ...', verifiedOn: '2026-12-27',
 }
 ```
 
-Rules worth keeping to:
+- **If you change a figure, change `verifiedOn`.** The reader sees that date.
+- Anything you cannot source belongs in `TODO-VERIFY.md`.
+- The bill split is illustrative. Its caveat is shown wherever the numbers are, and
+  must stay. The working is in the comment at the top of `billBreakdown.ts`.
 
-- **If you change a figure, change `verifiedOn`.** The panel footer renders
-  "Last verified: \<date\>" to the reader. That date is a promise.
-- Prefer structural facts over volatile numbers. Where a number is needed, date
-  it in the prose as well, so a reader in 2029 can tell it has gone stale.
-- Anything you cannot source belongs in `TODO-VERIFY.md`, not in the copy.
-- `sections` at the bottom of the file controls the order and grouping of the
-  written article. Every topic must appear in exactly one section.
-
-Bill-anatomy percentages are separate, in `src/data/billBreakdown.ts`, because
-they change most often. **They are an illustrative model, not a sourced
-breakdown** — there is no official published breakdown of a non-domestic bill.
-The `caveat` string in that file is rendered prominently in the UI and should
-not be removed. See TODO-VERIFY.md item 1.
-
-Changing copy needs no changes anywhere else. Edit, rebuild, done.
+`npm run build` runs `check-content.mjs` first and stops on a broken link, a gap in a
+tour, or a bill that does not total 100%.
 
 ## Build and deploy
 
@@ -113,46 +120,37 @@ There is no deploy step beyond pushing.
 
 ### What the build does
 
-- Discards the dev shell in `index.html` and emits `wrapper.html` instead, with
-  the site's own nav, footer, Open Graph tags and `assets/main.js`. Vite's
-  hashed asset tags are spliced in automatically.
-- Splits the bundle so the ~690 kB of three.js sits behind the "Start exploring"
-  button. Initial page load is ~255 kB (~82 kB gzipped); the 3D chunks only
-  download on intent. Eager `modulepreload` hints for those chunks are stripped
-  in `vite.config.ts` — without that, the browser fetches three.js on first
-  paint and the poster gate is pointless.
+- Emits `wrapper.html` instead of the dev shell, with the site's nav, footer and Open
+  Graph tags. Hashed asset tags are spliced in.
+- Keeps three.js and the landscape (1 MB, 292 kB gzipped) behind the choice of layer.
+  The first load is about 300 kB including one poster. Everything together is 1.7 MB.
 
-### Social preview image
+### Posters and share image
 
-`preview.png` is generated separately, not by `npm run build`:
+Both are photographs of the real scene, so re-shoot them if the landscape changes. With
+the dev server running and Chrome started with
+`--headless=new --remote-debugging-port=9333`:
 
 ```bash
-python3 tools/make-preview.py
+node tools/shots.mjs 9333 out jobs.json 1920x1080 2
 ```
 
-It draws the card with Pillow rather than screenshotting the 3D scene, because
-share cards are usually seen small, where a render turns to mush and a legible
-title does the work. Re-run it only if the branding or title changes.
+`window.__uem.view({ g: true, pos: [2840, 30, 40], target: [2700, 30, -30], fov: 40 })`
+is the poster view (dev builds only). The share image is that poster at 1200×630 with the
+title over it; `tools/make-preview.py` writes the final file.
 
 ## Design and accessibility notes
 
-- Every colour, radius and font comes from the site's CSS custom properties in
-  `assets/styles.css`. Nothing new is invented, so the page follows the theme
-  toggle for free — including the 3D scene, which reads `data-theme` and
-  transitions between warm daylight and dusk rather than hard-cutting.
-- **The written article below the canvas is a first-class deliverable, not a
-  fallback.** It is the screen-reader experience, the no-WebGL experience, the
-  slow-connection experience and the SEO surface. It should stand up as a piece
-  of writing with the 3D removed entirely.
-- The canvas cannot be tabbed through, so the "All points in this layer"
-  disclosure below it is the real keyboard route to every topic. Enter opens,
-  Escape closes, focus moves into the panel when it opens.
-- `prefers-reduced-motion` disables camera easing, particle flow, rotor spin and
-  wave motion. Hotspots and panels still work.
-- Panels sit on solid `--surface`, never translucent glass over a busy render.
-- Below 760px: particle counts drop to ~35%, shadows off, DPR capped at 1.5, the
-  panel becomes a bottom sheet, and visitors are dropped straight into the
-  guided tour rather than free orbit.
+- **The written article is a deliverable, not a fallback.** It has the same two parts and
+  is what screen readers, search engines and browsers without WebGL get.
+- Markers are real buttons. "Topics" lists every topic for keyboard use, Escape closes,
+  and focus moves to the heading of a topic when it opens.
+- `prefers-reduced-motion` freezes the scene and cuts between views.
+- The scroll wheel only zooms after a click inside the map, so it never traps the page.
+- Phones get a lighter world (decided once, at start) and begin in the tour.
+- Resolution drops when frames run slow. Below that, small distant detail is skipped.
+- Colours, fonts and radii come from `assets/styles.css`, and the scene follows the
+  site's theme toggle: daylight or dusk.
 
 ## Known issues
 

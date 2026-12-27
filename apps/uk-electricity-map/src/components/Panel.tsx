@@ -1,152 +1,31 @@
 import { useEffect, useRef } from 'react';
-import { nodeById, tourFor } from '../data/content';
+import { layers, nodeById, tourFor } from '../data/content';
 import { useStore } from '../store';
+import TopicBody from './TopicBody';
 
-function formatDate(iso: string): string {
-  return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
-/**
- * The content panel — the same component whether you got here by clicking a
- * hotspot or by advancing the tour.
- *
- * Sits on a solid --surface background, never translucent over the render, so
- * text contrast holds up whatever is behind it. On mobile it becomes a bottom
- * sheet (see styles.css).
- */
+/** The reading panel. A column beside the picture, or a sheet below it on a phone. */
 export default function Panel() {
-  const activeId = useStore((s) => s.activeId);
-  const openNode = useStore((s) => s.openNode);
-  const track = useStore((s) => s.track);
-  const stopIndex = useStore((s) => s.stopIndex);
-  const next = useStore((s) => s.next);
-  const prev = useStore((s) => s.prev);
-  const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  const node = activeId ? nodeById(activeId) : null;
-  const stops = track ? tourFor(track) : [];
-  const inTour = Boolean(track) && stops[stopIndex]?.id === activeId;
-
-  // Escape closes, wherever focus is.
-  useEffect(() => {
-    if (!node) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        openNode(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [node, openNode]);
-
-  // Move focus into the panel when it opens, so keyboard users are not left
-  // behind in the scene.
-  useEffect(() => {
-    if (node) closeRef.current?.focus();
-  }, [node?.id]);
-
-  if (!node) return null;
-
-  const related = (node.relatedIds ?? [])
-    .map((id) => nodeById(id))
-    .filter(Boolean);
-
+  const { activeId, openNode, mode, touring, stopIndex, goToStop, exitTour } = useStore();
+  const n = nodeById(activeId), stops = tourFor(mode), inTour = touring && stops[stopIndex]?.id === activeId, box = useRef<HTMLDivElement>(null), title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (!n) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.uem-list')) openNode(null); if (inTour && e.key === 'ArrowRight' && e.target === title.current) goToStop(stopIndex + 1); if (inTour && e.key === 'ArrowLeft' && e.target === title.current) goToStop(stopIndex - 1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [n, openNode, inTour, stopIndex, goToStop]);
+  useEffect(() => { if (!n) return; box.current?.scrollTo(0, 0); title.current?.focus({ preventScroll: true }); }, [n?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!n) return null;
+  const end = stopIndex === stops.length - 1, otherMode = mode === 'physical' ? 'commercial' : 'physical';
   return (
-    <div
-      className="uem-panel"
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="uem-panel-title"
-      ref={ref}
-    >
+    <div className="uem-panel uem-ui" role="dialog" aria-modal="false" aria-labelledby="uem-panel-title">
       <div className="uem-panel__bar">
-        {inTour && (
-          <span className="uem-panel__step">
-            {track === 'electron' ? 'Electron' : 'Money'} · {stopIndex + 1} of{' '}
-            {stops.length}
-          </span>
-        )}
-        <button
-          ref={closeRef}
-          className="uem-panel__close"
-          onClick={() => openNode(null)}
-          aria-label="Close panel"
-        >
-          ✕
-        </button>
+        <span>{inTour ? `Stop ${stopIndex + 1} of ${stops.length}` : layers[mode].title}</span>
+        <button onClick={() => openNode(null)} aria-label="Close panel"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
+        {inTour && <i style={{ width: `${((stopIndex + 1) / stops.length) * 100}%` }} aria-hidden="true" />}
       </div>
-
-      <div className="uem-panel__scroll">
-        <h2 id="uem-panel-title" className="uem-panel__title">
-          {node.title}
-        </h2>
-        <p className="uem-panel__summary">{node.summary}</p>
-
-        {node.deeper && (
-          <details className="uem-details">
-            <summary>Go deeper</summary>
-            <p>{node.deeper}</p>
-          </details>
-        )}
-
-        {node.jargon && node.jargon.length > 0 && (
-          <dl className="uem-jargon">
-            {node.jargon.map((j) => (
-              <div key={j.term} className="uem-jargon__row">
-                <dt>{j.term}</dt>
-                <dd>{j.plain}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-
-        {related.length > 0 && (
-          <p className="uem-panel__related">
-            <span className="uem-node__related-label">Connects to:</span>{' '}
-            {related.map((r, i) => (
-              <span key={r!.id}>
-                <button className="uem-linkbtn" onClick={() => openNode(r!.id)}>
-                  {r!.title}
-                </button>
-                {i < related.length - 1 ? ', ' : ''}
-              </span>
-            ))}
-          </p>
-        )}
-
-        <p className="uem-panel__source">
-          <a href={node.source} target="_blank" rel="noopener noreferrer">
-            {node.sourceLabel}
-          </a>
-          <span className="uem-node__verified">
-            Last verified: {formatDate(node.verifiedOn)}
-          </span>
-        </p>
+      <div className="uem-panel__scroll" ref={box}>
+        <h2 id="uem-panel-title" tabIndex={-1} ref={title}>{n.title}</h2>
+        <TopicBody n={n} link={(id, label) => <button className="uem-linkbtn" onClick={() => openNode(id)}>{label}</button>} />
       </div>
-
       {inTour && (
         <div className="uem-panel__nav">
-          <button
-            className="uem-btn uem-btn--ghost"
-            onClick={prev}
-            disabled={stopIndex === 0}
-          >
-            ← Previous
-          </button>
-          <button
-            className="uem-btn uem-btn--primary"
-            onClick={next}
-            disabled={stopIndex === stops.length - 1}
-          >
-            Next →
-          </button>
+          <button className="uem-btn uem-btn--ghost" onClick={() => goToStop(stopIndex - 1)} disabled={stopIndex === 0}>Back</button>
+          {end ? <button className="uem-btn uem-btn--primary" onClick={() => { exitTour(); useStore.getState().startTour(otherMode); }}>{layers[otherMode].tour}</button> : <button className="uem-btn uem-btn--primary" onClick={() => goToStop(stopIndex + 1)}>Next: {stops[stopIndex + 1].short}</button>}
         </div>
       )}
     </div>
