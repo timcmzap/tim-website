@@ -147,12 +147,12 @@ export class Vegetation {
     this.trees.forEach((t, i) => { A.set([t.x, t.y, t.z, SPECIES[t.k].h * 1.06 * t.s], i * 4); K.set([t.k, 0.82 + 0.36 * ((t.rot * 7.3) % 1)], i * 2); });
     geo.setAttribute('iPos', new THREE.InstancedBufferAttribute(A, 4)); geo.setAttribute('iKind', new THREE.InstancedBufferAttribute(K, 2)); geo.instanceCount = this.trees.length;
     const mat = inAir(new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: 0.75 }), (s) => {
-      Object.assign(s.uniforms, { tA: { value: rtA.texture }, tN: { value: rtN.texture }, uLod: this.lod });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec2 iKind; uniform float uLod; varying vec2 vU; varying float vTone; varying vec3 vR, vUp, vF;')
+      Object.assign(s.uniforms, { tA: { value: rtA.texture }, tN: { value: rtN.texture }, uLod: this.lod, uFrom: { value: this.last } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec2 iKind; uniform float uLod; uniform vec3 uFrom; varying vec2 vU; varying float vTone; varying vec3 vR, vUp, vF;')
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `vec3 to = cameraPosition - iPos.xyz; float dd = length(to); vec3 R = normalize(vec3(to.z, 0.0, -to.x)); vec3 F = to / dd; vec3 U = normalize(mix(vec3(0.0, 1.0, 0.0), cross(F, R), 0.55));
           float flip = fract(iPos.x * 0.37) > 0.5 ? -1.0 : 1.0; vU = vec2((iKind.x + 0.5 + position.x * 0.996) / ${n}.0, uv.y); vTone = iKind.y; vR = R * flip; vUp = U; vF = normalize(cross(R, U));
-          vec3 transformed = iPos.xyz + (R * position.x * flip + U * position.y) * iPos.w * step(uLod, dd);`);
+          vec3 transformed = iPos.xyz + (R * position.x * flip + U * position.y) * iPos.w * step(uLod, distance(uFrom, iPos.xyz)); // hide a card exactly where the last update planted a real tree`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tA, tN; varying vec2 vU; varying float vTone; varying vec3 vR, vUp, vF;')
         .replace('#include <map_fragment>', `vec4 t = texture2D(tA, vU); vec2 q = vU * vec2(${n}.0, 1.0) * 512.0; float l = max(0.0, 0.5 * log2(max(dot(dFdx(q), dFdx(q)), dot(dFdy(q), dFdy(q))))); if (t.a * (1.0 + l * 0.16) < 0.45) discard; vec3 cc = t.rgb / max(t.a, 0.2); diffuseColor.rgb = cc * cc * vTone * mix(1.0, 0.9, vTone);`)
         .replace('#include <normal_fragment_maps>', 'vec4 tn = texture2D(tN, vU); vec3 nn = (tn.rgb / max(tn.a, 0.2)) * 2.0 - 1.0; normal = normalize((viewMatrix * vec4(vR * nn.x + vUp * nn.y + abs(vF) * sign(vF) * nn.z, 0.0)).xyz);')
