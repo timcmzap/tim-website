@@ -36,7 +36,12 @@
     <p class="lead reveal" style="margin-top: 24px;">Interactive explainers on the UK electricity market — the meters, settlement reforms and rules quietly reshaping how power is bought and sold.</p>
 
     <div class="posts reveal" id="post-list" style="margin-top: 48px;">
-      <p style="color: var(--ink-3)">Loading posts…</p>
+      <!-- Shown until posts/index.json has at least one post -->
+      <div class="card" style="min-height: 0;">
+        <div class="card__tag">Coming soon</div>
+        <h3>New posts are on the way</h3>
+        <p style="margin-bottom: 0;">Nothing here just yet. Check back soon.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -57,6 +62,7 @@
   fetch("posts/index.json")
     .then(r => r.json())
     .then(posts => {
+      if (!posts.length) return;
       const c = document.getElementById("post-list");
       c.innerHTML = "";
       posts.sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -78,9 +84,7 @@
         io.observe(el);
       });
     })
-    .catch(() => {
-      document.getElementById("post-list").innerHTML = '<p style="color:var(--ink-3)">Could not load posts. If you opened this file directly, run a local server (see README).</p>';
-    });
+    .catch(() => {}); // leave the "Coming soon" note in place
 </script>
 
 </body>
