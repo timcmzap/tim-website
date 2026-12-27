@@ -38,6 +38,32 @@
     .timeline__company-link:hover {
       opacity: 0.75;
     }
+    /* tem's own logo and gradient; the left edge is darkened so white text stays readable */
+    .card--tem {
+      border: 0;
+      padding: 29px;
+      background: radial-gradient(75% 150% at 100% 115%, #FCC492 0%, #FF7700 38%, #FF3F10 70%, #DB2B00 100%);
+    }
+    .card--tem::before { display: none; }
+    .card--tem::after {
+      content: "";
+      position: absolute;
+      right: 48px;
+      top: 50%;
+      width: 150px;
+      height: 150px;
+      transform: translateY(-50%);
+      background: url("assets/tem-star.svg") center / contain no-repeat;
+      pointer-events: none;
+    }
+    .card--tem__logo { align-self: flex-start; margin-bottom: auto; }
+    .card--tem h3 { color: #fff; margin-top: 32px; }
+    .card--tem p { color: #fff; margin-bottom: 0; }
+    @media (max-width: 720px) {
+      .card--tem { background: radial-gradient(130% 75% at 100% 0%, #FCC492 0%, #FF7700 38%, #FF3F10 70%, #DB2B00 100%); }
+      .card--tem::after { right: 24px; top: 24px; width: 72px; height: 72px; transform: none; }
+      .card--tem h3 { margin-top: 72px; }
+    }
   </style>
 </head>
 <body>
@@ -63,10 +89,10 @@
     <h1>What I do.</h1>
     <p class="lead" style="margin-top: 24px;">Commercial founder and operator across energy, EVs and carbon.</p>
 
-    <h2 style="margin-top: 64px;">Currently</h2>
-    <div class="card" style="margin-top: 16px;">
-      <div class="card__tag">Now</div>
-      <h3>Account Manager – Generators · <a class="timeline__company-link" href="https://www.tem.energy/" target="_blank" rel="noopener">tem</a></h3>
+    <h2 style="margin-top: 64px;">Today</h2>
+    <div class="card card--tem" style="margin-top: 16px;">
+      <a class="card--tem__logo" href="https://www.tem.energy/" target="_blank" rel="noopener"><img src="assets/tem-logo.svg" alt="tem" width="106" height="28"></a>
+      <h3>Account Manager – Generators</h3>
       <p>Looking after 2.5 TWh of generation.</p>
     </div>
 
