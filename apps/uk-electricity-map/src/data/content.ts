@@ -10,7 +10,7 @@ import { commercial } from './commercial';
 
 export const content: ContentNode[] = [...physical, ...commercial];
 
-/** The honest small print about the model itself. Shown on the map and in the article. */
+/** The honest small print about the model itself. Shown under the map, and in the written version. */
 export const scaleNote =
   'Everything is built at real size. The distances between sites are shortened so that one view can hold the whole chain: a wind farm like this would be tens of kilometres offshore, and the line inland far longer.';
 

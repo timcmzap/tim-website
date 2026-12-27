@@ -41,7 +41,6 @@
 .uem-choice strong { font: 600 1.08rem/1.2 var(--font-display); }
 .uem-choice span { font-size: 0.86rem; line-height: 1.4; color: var(--ink-2); }
 .uem-poster__cta .uem-poster__alt { margin: 14px 0 0; font-size: 0.88rem; }
-.uem-poster__alt a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 .uem-loading { position: absolute; inset: 0; z-index: 20; transition: opacity 0.7s ease, visibility 0s 0.7s; }
 .uem-loading.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -149,6 +148,8 @@
 
 /* ---------- Article ---------- */
 .uem-article { max-width: 1080px; margin: 0 auto; padding: 72px 28px 40px; }
+.uem-lede h2 { scroll-margin-top: 90px; }
+.uem-lede h2:focus { outline: none; }
 .uem-lede p, .uem-part > header > p { max-width: 64ch; margin-top: 12px; color: var(--ink-2); font-size: 1.08rem; line-height: 1.6; }
 .uem-part { margin-top: 72px; scroll-margin-top: 90px; }
 .uem-part > header { padding-bottom: 8px; }
@@ -194,8 +195,7 @@
   .uem-poster__cta h2 { font-size: 1.12rem; margin-bottom: 10px; }
   .uem-choice { min-height: 50px; justify-content: center; align-items: center; background: var(--accent); border-color: transparent; color: #1A1410; }
   .uem-choice:hover { background: var(--accent); }
-  .uem-choice span, .uem-poster__alt span { display: none; }
-  .uem-poster__cta .uem-poster__alt { margin-top: 10px; }
+  .uem-choice span, .uem-poster__cta .uem-poster__alt { display: none; }
   .uem-stage__note { padding: 0 8px; }
   .uem-article { padding: 48px 20px 32px; }
   .uem-node { display: block; }

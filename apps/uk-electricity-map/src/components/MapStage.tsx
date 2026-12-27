@@ -10,11 +10,13 @@ import posterDark from '../assets/poster-dark.jpg';
 
 /**
  * The 3D bundle is a separate chunk, fetched only when the visitor asks for
- * it. Until then the page costs one picture and the article.
+ * it. Until then the page costs one picture.
  */
 const Scene = lazy(() => import('../scene/Scene'));
+/** The same content in words. Offered only where the map cannot be shown. */
+const ContentArticle = lazy(() => import('./ContentArticle'));
 
-/** If the 3D fails part-way (lost graphics context, no memory), fall back to words. */
+/** If the 3D fails part-way (lost graphics context, no memory), say so, and offer another go or the words. */
 class Guard extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -39,7 +41,7 @@ function Loading({ poster }: { poster: string }) {
 export default function MapStage() {
   const { started, start, startTour, setMode, ready, clean, activeId } = useStore();
   const theme = useTheme(), reducedMotion = useReducedMotion(), { phone, sheet } = useLayout();
-  const [webgl, setWebgl] = useState(true), [failed, setFailed] = useState(false), [open, setOpen] = useState(false), [run, setRun] = useState(0), wrap = useRef<HTMLDivElement>(null), built = useRef(0);
+  const [webgl, setWebgl] = useState(true), [failed, setFailed] = useState(false), [open, setOpen] = useState(false), [reading, setReading] = useState(false), [run, setRun] = useState(0), wrap = useRef<HTMLDivElement>(null), built = useRef(0);
   const poster = theme === 'dark' ? posterDark : posterLight, live = started && !failed, over = live && phone && open, shown = live && (!phone || open);
   useEffect(() => setWebgl(hasWebGL()), []);
   useEffect(() => { if (ready) built.current = performance.now(); }, [ready]);
@@ -70,6 +72,7 @@ export default function MapStage() {
   const ok = webgl && !failed;
 
   return (
+    <>
     <section className="uem-stage" aria-label="Interactive map">
       {!shown && (
         <div className="uem-poster">
@@ -83,15 +86,15 @@ export default function MapStage() {
                     <button key={m} className="uem-choice" onClick={() => go(m)}><strong>{layers[m].title}</strong><span>{layers[m].blurb}</span></button>
                   ))}
                 </div>
-                <p className="uem-poster__alt"><span>You can switch at any time. </span>Prefer to read? <a href="#the-written-version">It is all written out below</a>.</p>
+                <p className="uem-poster__alt">You can switch at any time.</p>
               </>
             ) : (
               <>
                 <h2>{failed ? 'The 3D map stopped working' : 'This browser cannot show the 3D map'}</h2>
-                <p>{failed ? 'Your device may have run short of graphics memory.' : 'It needs WebGL, which is unavailable or switched off.'} Every topic is written out below.</p>
+                <p>{failed ? 'Your device may have run short of graphics memory.' : 'It needs WebGL, which is unavailable or switched off. Try another browser or device.'}</p>
                 <div className="uem-poster__fix">
                   {failed && <button className="uem-btn uem-btn--primary" onClick={() => go(useStore.getState().mode)}>Try again</button>}
-                  <a className={`uem-btn ${failed ? 'uem-btn--ghost' : 'uem-btn--primary'}`} href="#the-written-version">Read the written version</a>
+                  <button className="uem-btn uem-btn--ghost" aria-expanded={reading} onClick={() => setReading(!reading)}>{reading ? 'Hide the text' : 'Prefer to read'}</button>
                 </div>
               </>
             )}
@@ -115,5 +118,7 @@ export default function MapStage() {
       )}
       <p className="uem-stage__note">{scaleNote}</p>
     </section>
+    {!ok && reading && <Suspense fallback={null}><ContentArticle /></Suspense>}
+    </>
   );
 }

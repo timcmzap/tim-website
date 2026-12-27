@@ -1,12 +1,13 @@
+import { useEffect, useRef } from 'react';
 import { content, layers, scaleNote, sections, nodeById, tourFor } from '../data/content';
 import { basisLabel, billBreakdown } from '../data/billBreakdown';
 import type { ContentNode, Mode } from '../data/types';
 import TopicBody, { formatDate } from './TopicBody';
 
 /**
- * The written version. It is what screen readers, search engines and anyone
- * without WebGL get, so it has to stand up on its own. Built from the same
- * content files as the map; no explanatory prose lives here.
+ * The written version, for browsers that cannot show the map. It is fetched
+ * and shown only when someone there presses "Prefer to read". Built from the
+ * same content files as the map; no explanatory prose lives here.
  */
 const anchor = (id: string, label: string) => <a href={`#${id}`}>{label}</a>;
 
@@ -62,11 +63,13 @@ function Part({ mode, n }: { mode: Mode; n: number }) {
 }
 
 export default function ContentArticle() {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { title.current?.scrollIntoView({ block: 'start' }); title.current?.focus({ preventScroll: true }); }, []);
   const dates = content.map((n) => n.verifiedOn).sort(), recent = content.filter((n) => n.verifiedOn === dates[dates.length - 1]).length;
   return (
     <div className="uem-article">
       <header className="uem-lede">
-        <h2 id="the-written-version">The written version</h2>
+        <h2 id="the-written-version" tabIndex={-1} ref={title}>The written version</h2>
         <p>Everything on the map, in the same two parts. <a href="#physical-layer">Physical</a> covers the equipment and how it works. <a href="#commercial-layer">Commercial</a> covers who is paid and who decides.</p>
       </header>
       <Part mode="physical" n={1} />

@@ -26,7 +26,7 @@ apps/uk-electricity-map/          ← source (this directory)
       billBreakdown.ts            ← the illustrative 24p bill
       voltages.ts                 ← colours and labels for the map keys
       types.ts                    ← the shape of a topic
-    components/                   ← page, panel, controls, markers, article
+    components/                   ← page, panel, controls, markers, written version
     scene/
       Scene.tsx                   ← camera, render loop, adaptive resolution
       overlay.ts                  ← power flows, payment arcs, charge corridors
@@ -141,8 +141,8 @@ title over it; `tools/make-preview.py` writes the final file.
 
 ## Design and accessibility notes
 
-- **The written article is a deliverable, not a fallback.** It has the same two parts and
-  is what screen readers, search engines and browsers without WebGL get.
+- **The written version is only for browsers that cannot show the map.** There, "Prefer to read"
+  loads it. Everyone else reads inside the map, and search engines see only the page intro.
 - Markers are real buttons. "Topics" lists every topic for keyboard use, Escape closes,
   and focus moves to the heading of a topic when it opens.
 - `prefers-reduced-motion` freezes the scene and cuts between views.

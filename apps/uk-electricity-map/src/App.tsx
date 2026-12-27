@@ -1,8 +1,7 @@
-import ContentArticle from './components/ContentArticle';
 import MapStage from './components/MapStage';
 import './styles.css';
 
-/** Page shell. The article does not depend on the map, and renders without WebGL. */
+/** Page shell. The reading happens inside the map; MapStage offers the words where it cannot run. */
 export default function App() {
   return (
     <main className="uem">
@@ -11,7 +10,6 @@ export default function App() {
         <p className="lead">One landscape, two layers. The physical layer follows power from a wind farm to a factory. The commercial layer follows the money back.</p>
       </header>
       <MapStage />
-      <ContentArticle />
     </main>
   );
 }
