@@ -11,9 +11,11 @@ type P = { x: number; y: number; z: number };
 type Box = [number, number, number, number];
 type Item = { el: HTMLElement; stalk: HTMLElement; top: P; foot: P; rank: number; w: number; h: number };
 const items = new Map<string, Item>();
+// Labels shrink to a dot on small screens; measure again when they change.
+const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((list) => { for (const e of list) for (const i of items.values()) if (i.el === e.target) i.w = 0; });
 export const pins = {
-  add(id: string, i: Omit<Item, 'w' | 'h'>) { items.set(id, { ...i, w: 0, h: 0 }); },
-  remove(id: string) { items.delete(id); },
+  add(id: string, i: Omit<Item, 'w' | 'h'>) { items.set(id, { ...i, w: 0, h: 0 }); watch?.observe(i.el); },
+  remove(id: string) { const i = items.get(id); if (i) watch?.unobserve(i.el); items.delete(id); },
   rank(id: string, r: number) { const i = items.get(id); if (i) i.rank = r; },
   place(cam: PerspectiveCamera, tmp: Vector3, W: number, H: number, bars: Box[], reach: number) {
     const boxes: Box[] = [...bars], p = tmp;

@@ -200,7 +200,7 @@ export function terrain(land: Land, detail: THREE.Texture) {
   const st = 220, fx0 = -2200, fz0 = -26400, fn = 130, fm = 240;
   const FH = new Float32Array(fn * fm); for (let j = 0; j < fm; j++) for (let i = 0; i < fn; i++) { const x = fx0 + i * st, z = fz0 + j * st; FH[j * fn + i] = heightRaw(x, z) - (x > GRID.x0 && x < X1 && z > GRID.z0 && z < Z1 ? 3 : 0); }
   const farM = new THREE.Mesh(gridGeo(fx0, fz0, st, fn, fm, (i, j) => FH[j * fn + i], (x, z) => x > GRID.x0 + st && x < X1 - st && z > GRID.z0 + st && z < Z1 - st), mat(true));
-  group.add(farM);
+  farM.name = 'horizon'; group.add(farM);
   return group;
 }
 

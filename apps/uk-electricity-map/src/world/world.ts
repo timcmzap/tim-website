@@ -12,7 +12,8 @@ import { bakeSky, type SkyLook } from './sky';
 import { sea } from './sea';
 import { buildLine, L6, L6T, L4, L4T, Wires, type Line } from './steel';
 import { windFarm, offshoreSubstation, type Farm } from './wind';
-import { v, Batch } from './gfx';
+import { v, Batch, detail } from './gfx';
+import { Lite } from './lite';
 import { Vegetation } from './veg';
 import { Kit } from './kit';
 import { coastalSubstation, gridSupplyPoint, bulkSupplyPoint, primarySubstation } from './subs';
@@ -37,6 +38,9 @@ export const LOOKS: Record<'light' | 'dark', { sky: SkyLook; sun: string; sunI: 
   },
 };
 
+/** Typical thickness of the finest materials, in metres. */
+const SMALL: Record<string, number> = { porcelain: 0.36, porcelainBrown: 0.4, galv: 0.2, darkSteel: 0.3, alu: 0.25, tower: 0.45, black: 0.7, glass: 0.7, palisade: 0.5, mesh: 0.4, roller: 1.2, window: 1.0, lamp: 0.4 };
+
 export class World {
   group = new THREE.Group();
   sun = new THREE.DirectionalLight('#fff', 4);
@@ -49,7 +53,7 @@ export class World {
   updaters: ((t: number, cam: THREE.Camera) => void)[] = [];
 
   constructor(private gl: THREE.WebGLRenderer, private scene: THREE.Scene, public quality: Quality) {
-    patchShaders();
+    patchShaders(); detail.low = quality === 'low';
     setAnisotropy(Math.min(8, gl.capabilities.getMaxAnisotropy()));
   }
 
@@ -61,7 +65,7 @@ export class World {
       ['Making materials', () => { this.mats = makeMaterials(); }],
       ['Dividing the fields', () => { this.land = makeLand(hi ? 4096 : 2048); }],
       ['Shaping the ground', () => { g.add(terrain(this.land, T.ground())); this.roads(); }],
-      ['Filling the sea', () => { this.farm = windFarm(this.mats); g.add(this.farm.group); const s = sea(T.water(), [...this.farm.positions]); this.seaU = s.uniforms; g.add(s.mesh); const o = offshoreSubstation(this.mats); o.position.set(-2230, 0, 480); o.rotation.y = 0.3; g.add(o); this.updaters.push((t) => this.farm.update(t)); }],
+      ['Filling the sea', () => { this.farm = windFarm(this.mats, !hi); g.add(this.farm.group); const s = sea(T.water(), [...this.farm.positions]); this.seaU = s.uniforms; g.add(s.mesh); const o = offshoreSubstation(this.mats); o.position.set(-2230, 0, 480); o.rotation.y = 0.3; g.add(o); this.updaters.push((t) => this.farm.update(t)); }],
       ['Raising the pylons', () => {
         const m = this.mats, W = this.wires, k = 9.6 / (340 * 340); // about 10 m of sag on a 340 m span
         this.line400 = buildLine(L400, L6, L6T, m, W, k, 0.0143); this.lineNorth = buildLine(NORTH, L6, L6T, m, W, k, 0.0143); this.lineNuc = buildLine(NUC, L6, L6T, m, W, k, 0.0143);
@@ -76,7 +80,7 @@ export class World {
       ['Stringing the wires', () => { g.add(this.wires.build(this.mats.wire)); }],
       ['Planting hedges', () => { this.veg = new Vegetation(this.gl, this.land, this.mats, this.quality); this.veg.plant(() => true); dressGardens(this.veg, this.gardens); }],
       ['Growing trees', () => { this.veg.build(); g.add(this.veg.group); }],
-      ['Switching on', () => { this.collectFine(); this.setTheme(theme); }],
+      ['Switching on', () => { if (!hi) this.lite = new Lite(this.group, new Set([this.farm.group, ...this.farm.group.children.flatMap((c) => [c, ...c.children]), ...this.veg.group.children.filter((c) => c.name !== 'hedges')]), SMALL); this.collectFine(); this.setTheme(theme); }],
     ];
   }
 
@@ -91,24 +95,25 @@ export class World {
    * work without a visible change. Pylons are not in the list.
    */
   private fine: { o: THREE.Mesh; c: THREE.Vector3; r: number; size: number }[] = [];
-  private ground?: THREE.Mesh;
+  private ground: THREE.Mesh[] = [];
+  private lite?: Lite;
   /** Raised when a device is struggling even at its lowest resolution. */
   thrift = 1;
   private collectFine() {
-    const size: Record<string, number> = { porcelain: 0.36, porcelainBrown: 0.4, galv: 0.2, darkSteel: 0.3, alu: 0.25, tower: 0.45, black: 0.7, glass: 0.7, palisade: 0.5, mesh: 0.4, roller: 1.2, window: 1.0, lamp: 0.4 };
+    const size = SMALL;
     this.group.updateMatrixWorld(true);
     this.group.traverse((x) => {
-      const o = x as THREE.Mesh; if (o.name === 'terrain') this.ground = o; if (!o.isMesh || Array.isArray(o.material)) return;
-      const n = o.material.name, z = size[n]; if (!z || (n === 'tower' && (o as THREE.InstancedMesh).isInstancedMesh)) return;
+      const o = x as THREE.Mesh; if (o.name === 'terrain') this.ground.push(o); if (!o.isMesh || Array.isArray(o.material)) return;
+      const n = o.material.name, z = size[n]; if (!z || (n === 'tower' && (o as THREE.InstancedMesh).isInstancedMesh) || (this.lite && (o as THREE.InstancedMesh).isInstancedMesh)) return;
       const i = o as THREE.InstancedMesh; let b: THREE.Sphere; if (i.isInstancedMesh) { i.computeBoundingSphere(); b = i.boundingSphere!; } else { o.geometry.computeBoundingSphere(); b = o.geometry.boundingSphere!; }
       const w = b.clone().applyMatrix4(o.matrixWorld); this.fine.push({ o, c: w.center, r: w.radius, size: z });
     });
   }
   private thinOut(cam: THREE.PerspectiveCamera) {
     let changed = false; const k = thin.uPx.value * (this.quality === 'high' ? 0.32 : 0.45) * this.thrift;
-    for (const f of this.fine) { const d = Math.max(cam.position.distanceTo(f.c) - f.r, 1), on = f.size / (d * k) > (f.o.visible ? 0.9 : 1.05); if (on !== f.o.visible) { f.o.visible = on; changed = true; } }
+    for (const f of this.fine) { const d = Math.max(cam.position.distanceTo(f.c) - f.r, 1), on = f.size / (d * k) > ((f.o.userData.fine ?? true) ? 0.9 : 1.05); if (on !== (f.o.userData.fine ?? true)) { f.o.userData.fine = on; f.o.visible = on && f.o.userData.on !== false; changed = true; } }
     // From height, every other row of the ground is enough.
-    const g = this.ground?.geometry; if (g?.userData.full) { const high = cam.position.y > (g.userData.low ? 230 : 270); if (high !== g.userData.low) { g.userData.low = high; g.setDrawRange(high ? g.userData.full : 0, high ? g.userData.half : g.userData.full); } }
+    const top = this.quality === 'high' ? 230 : 110; for (const { geometry: g } of this.ground) if (g.userData.full) { const high = cam.position.y > (g.userData.low ? top : top + 40); if (high !== g.userData.low) { g.userData.low = high; g.setDrawRange(high ? g.userData.full : 0, high ? g.userData.half : g.userData.full); } }
     return changed;
   }
 
@@ -153,6 +158,7 @@ export class World {
     }
     if (this.veg?.update(cam.position, target)) sh.needsUpdate = true; this.veg?.grassAt(cam);
     if (this.thinOut(cam)) sh.needsUpdate = true;
+    if (this.lite) { if (this.lite.update(cam, thin.uPx.value, this.thrift)) sh.needsUpdate = true; this.farm.pick(cam.position, this.lite.frustum); }
     for (const u of this.updaters) u(t, cam);
   }
   refreshShadows() { this.sun.shadow.needsUpdate = true; }

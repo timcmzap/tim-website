@@ -16,8 +16,9 @@ export class Post {
   private rt: THREE.WebGLRenderTarget; private ao: THREE.WebGLRenderTarget; private ao2: THREE.WebGLRenderTarget; private mips: THREE.WebGLRenderTarget[] = [];
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private scene2 = new THREE.Scene(); private cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mAo: THREE.ShaderMaterial; private mBlur: THREE.ShaderMaterial; private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mOut: THREE.ShaderMaterial;
+  private mGlow: THREE.ShaderMaterial; private one: THREE.WebGLRenderTarget;
   exposure = 1; glow = 0.05; focusTint = 0; aoOn: boolean;
-  constructor(private gl: THREE.WebGLRenderer, hi: boolean) {
+  constructor(private gl: THREE.WebGLRenderer, private hi: boolean) {
     this.aoOn = hi; const hf = THREE.HalfFloatType, mk = (o: object) => new THREE.WebGLRenderTarget(4, 4, { type: hf, depthBuffer: false, ...o });
     this.rt = mk({ depthBuffer: true, samples: hi ? 4 : 2 }); this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
     this.ao = mk({ type: THREE.UnsignedByteType }); this.ao2 = mk({ type: THREE.UnsignedByteType });
@@ -51,21 +52,24 @@ export class Post {
         c = mix(c, mix(vec3(l), c, 0.32) * vec3(0.80, 0.87, 0.96), uTint);
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.22; c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
         c += (fract(sin(dot(gl_FragCoord.xy + uT, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0; gl_FragColor = vec4(c, 1.0); }`);
+    // Phones: every pass costs a millisecond or more whatever its size, so take the glow in one, not nine.
+    this.one = mk({}); this.mGlow = S({ tA: { value: null } }, `varying vec2 vUv; uniform sampler2D tA; ${expand} void main(){ vec3 s = vec3(0.0); float w = 0.0; for (int i = 0; i < 24; i++) { float r = sqrt((float(i) + 0.5) / 24.0), a = float(i) * 2.399963, k = 1.0 - r * 0.8; s += min(ex(texture2D(tA, vUv + vec2(cos(a), sin(a) * 1.1) * r * 0.075).rgb), vec3(8.0)) * k; w += k; } gl_FragColor = vec4(s / w, 1.0); }`);
     this.scene2.add(this.quad); this.quad.frustumCulled = false;
   }
   /** Scene depth, for anything drawn over the finished picture. */
   get depth(): THREE.Texture { return this.rt.depthTexture!; }
-  size(w: number, h: number) { if (this.rt.width === w && this.rt.height === h) return; this.rt.setSize(w, h); this.ao.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1); this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); }
+  size(w: number, h: number) { if (this.rt.width === w && this.rt.height === h) return; this.rt.setSize(w, h); this.ao.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1); this.one.setSize(Math.max(2, w >> 4), Math.max(2, h >> 4)); if (this.hi) this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.gl.setRenderTarget(to); this.gl.render(this.scene2, this.cam2); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, t: number) {
     const gl = this.gl, u = (m: THREE.ShaderMaterial) => m.uniforms; const s = gl.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y);
     gl.setRenderTarget(this.rt); gl.render(scene, cam); gl.shadowMap.needsUpdate = false;
     if (this.aoOn) { u(this.mAo).tD.value = this.rt.depthTexture; u(this.mAo).uP.value = cam.projectionMatrix; u(this.mAo).uI.value = cam.projectionMatrixInverse; u(this.mAo).uPx.value.set(1 / s.x, 1 / s.y); this.pass(this.mAo, this.ao); u(this.mBlur).tA.value = this.ao.texture; u(this.mBlur).tD.value = this.rt.depthTexture; u(this.mBlur).uPx.value.set(2 / s.x, 2 / s.y); u(this.mBlur).uN.value = cam.near; u(this.mBlur).uF.value = cam.far; this.pass(this.mBlur, this.ao2); }
+    const tmp = this.up; if (!this.hi) { u(this.mGlow).tA.value = this.rt.texture; this.pass(this.mGlow, this.one); } else {
     let src: THREE.Texture = this.rt.texture, sw = s.x, sh = s.y; this.mips.forEach((m, i) => { u(this.mDown).tA.value = src; u(this.mDown).uPx.value.set(1 / sw, 1 / sh); u(this.mDown).uFirst.value = i ? 0 : 1; this.pass(this.mDown, m); src = m.texture; sw = m.width; sh = m.height; });
     // Collapse back up into the first glow level.
-    const M = this.mips; const tmp = this.up; for (let i = M.length - 2; i >= 0; i--) { const to = tmp[i] ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); to.setSize(M[i].width, M[i].height); u(this.mUp).tA.value = i === M.length - 2 ? M[i + 1].texture : tmp[i + 1].texture; u(this.mUp).tB.value = M[i].texture; u(this.mUp).uPx.value.set(1 / M[i + 1].width, 1 / M[i + 1].height); this.pass(this.mUp, to); }
-    const o = u(this.mOut); o.tC.value = this.rt.texture; o.tA.value = this.ao2.texture; o.tB.value = tmp[0].texture; o.uE.value = this.exposure; o.uG.value = this.glow; o.uAo.value = this.aoOn ? 1 : 0; o.uTint.value = this.focusTint; o.uT.value = t % 10; this.pass(this.mOut, null);
+    const M = this.mips; for (let i = M.length - 2; i >= 0; i--) { const to = tmp[i] ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); to.setSize(M[i].width, M[i].height); u(this.mUp).tA.value = i === M.length - 2 ? M[i + 1].texture : tmp[i + 1].texture; u(this.mUp).tB.value = M[i].texture; u(this.mUp).uPx.value.set(1 / M[i + 1].width, 1 / M[i + 1].height); this.pass(this.mUp, to); } }
+    const o = u(this.mOut); o.tC.value = this.rt.texture; o.tA.value = this.ao2.texture; o.tB.value = this.hi ? tmp[0].texture : this.one.texture; o.uE.value = this.exposure; o.uG.value = this.glow; o.uAo.value = this.aoOn ? 1 : 0; o.uTint.value = this.focusTint; o.uT.value = t % 10; this.pass(this.mOut, null);
   }
   private up: THREE.WebGLRenderTarget[] = [];
-  dispose() { [this.rt, this.ao, this.ao2, ...this.mips, ...this.up].forEach((r) => r.dispose()); }
+  dispose() { [this.rt, this.one, this.ao, this.ao2, ...this.mips, ...this.up].forEach((r) => r.dispose()); }
 }

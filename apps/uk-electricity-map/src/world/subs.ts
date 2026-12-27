@@ -5,6 +5,7 @@
  * their coolers, conservators and bushings.
  */
 import * as THREE from 'three';
+import { detail } from './gfx';
 import { Kit, v, col, faces } from './kit';
 import { lathe, type V3 } from './gfx';
 import { hangPoints, L6T, L4T, L4, insulator, bundleOffsets, type TowerSpec } from './steel';
@@ -13,7 +14,7 @@ import { rng } from './rng';
 
 /** Ribbed insulator column standing on `y`. */
 export function stack(k: Kit, x: number, y: number, z: number, h: number, r: number, mat: THREE.Material = k.m.porcelain, seg = 9, pitch = 0.16) {
-  if (h < 2 && pitch === 0.16) { seg = 7; pitch = 0.2; }
+  if (h < 2 && pitch === 0.16) { seg = 7; pitch = 0.2; } if (detail.low) pitch *= 1.8;
   const n = Math.max(3, Math.round(h / pitch)), p: [number, number][] = [[r * 0.6, 0]];
   for (let i = 0; i < n; i++) { const q = (i / n) * h; p.push([r, q + 0.25 * (h / n)], [r * 0.58, q + 0.9 * (h / n)]); } p.push([r * 0.6, h], [0, h]);
   const g = lathe(p, seg); g.translate(x, y, z); k.B.add(mat, g); k.cyl(k.m.galv, r * 0.75, r * 0.75, 0.1, x, y + h, z, 10);

@@ -7,7 +7,7 @@
  * quad conductor bundles); the 132 kV one follows the smaller L4 family.
  */
 import * as THREE from 'three';
-import { Batch, v, rod, box, cyl, lathe, col, type V3 } from './gfx';
+import { Batch, v, rod, box, cyl, lathe, col, type V3, weld, detail } from './gfx';
 import type { Mats } from './materials';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ground } from './plan';
@@ -44,7 +44,7 @@ export class Members {
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), f = (k: string, a: number[], n: number) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
     f('position', this.pos, 3); f('normal', this.nor, 3); f('uv', this.uv, 2); f('aOff', this.off, 3); f('color', this.color, 3);
-    return g;
+    return weld(g);
   }
 }
 
@@ -77,7 +77,7 @@ export function hangPoints(s: TowerSpec) {
 export const bundleOffsets = (n: number): [number, number][] => n === 4 ? [[-0.25, 0.25], [0.25, 0.25], [-0.25, -0.25], [0.25, -0.25]] : n === 2 ? [[-0.2, 0], [0.2, 0]] : [[0, 0]];
 
 function insulator(B: Batch, m: Mats, a: V3, b: V3, dia: number, pitch: number, mat: THREE.Material = m.porcelain, seg = 12) {
-  const L = a.distanceTo(b), n = Math.floor((L - 0.3) / pitch), r = dia / 2;
+  if (detail.low) pitch *= 1.8; const L = a.distanceTo(b), n = Math.floor((L - 0.3) / pitch), r = dia / 2;
   const pts: [number, number][] = [];
   for (let i = 0; i < n; i++) { const y = 0.15 + i * pitch; pts.push([r * 0.28, y], [r * 0.95, y + pitch * 0.18], [r, y + pitch * 0.3], [r * 0.42, y + pitch * 0.58], [r * 0.28, y + pitch * 0.98]); }
   const g = lathe(pts, seg); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), b.clone().sub(a).normalize())); g.translate(a.x, a.y, a.z);
@@ -211,7 +211,7 @@ export class Wires {
     for (let i = 0; i <= seg; i++) { const t = i / seg, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); P.push(p); }
     this.line(P, r); return P;
   }
-  line(P: V3[], r: number, n = 5) {
+  line(P: V3[], r: number, n = detail.low ? 3 : 5) {
     if (this.mat) P = P.map((p) => p.clone().applyMatrix4(this.mat!));
     const M = this.M; let prev: V3[] | null = null, len = 0;
     for (let i = 0; i < P.length; i++) {

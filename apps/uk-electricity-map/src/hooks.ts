@@ -37,20 +37,29 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
-/** Below this width we cut particles and shadows and default into the tour. */
-export const MOBILE_BREAKPOINT = 760;
-
-export function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState(
-    () => window.innerWidth < MOBILE_BREAKPOINT,
-  );
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const mq = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-    const on = () => setMobile(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return mobile;
+    const mq = window.matchMedia(query), f = () => setOn(mq.matches);
+    f();
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, [query]);
+  return on;
+}
+
+/** A handset, whichever way it is held. A narrow window counts too. */
+const handset = () => window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 500;
+
+/**
+ * How the map is laid out.
+ * - phone: opens over the whole screen, with a lighter world.
+ * - sheet: held upright, so topics open as a sheet from the bottom.
+ */
+export function useLayout(): { phone: boolean; sheet: boolean } {
+  const [hand] = useState(handset), narrow = useMedia('(max-width: 760px)'), upright = useMedia('(max-aspect-ratio: 11/10)');
+  const phone = hand || narrow;
+  return { phone, sheet: phone && upright };
 }
 
 /** Cheap WebGL capability probe, so we can fall back rather than crash. */

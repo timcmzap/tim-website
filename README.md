@@ -70,3 +70,9 @@ Drop the folder onto any static host:
 - **Vercel / Cloudflare Pages** — same deal, no config needed.
 
 No build command. Output directory is the project root.
+
+### The map on phones
+
+- On a phone the map opens over the whole screen (`useLayout` in `src/hooks.ts`, `.is-phone` rules in `src/styles.css`). Back or the cross closes it.
+- `src/world/lite.ts` makes the world light enough for a handset: it draws only what is in view and skips anything too thin to see. It runs on phones only; computers build the scene as before.
+- Phone speed is limited by the number of draw commands and triangles, not by resolution. After adding anything large to the scene, test it on a real phone for a few minutes, because heat is what slows it down.

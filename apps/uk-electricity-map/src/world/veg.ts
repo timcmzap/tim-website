@@ -167,7 +167,7 @@ export class Vegetation {
   /** Hedges: a clipped, lumpy core, dressed with leaf sprays close up. */
   private hedges(map: THREE.Texture) {
     type Buf = { pos: number[]; nor: number[]; uv: number[]; co: number[]; idx: number[] };
-    const cells = new Map<string, Buf>(), st = this.quality === 'high' ? 4.5 : 9; const prof: [number, number][] = [[-1, 0], [-1.06, 0.6], [-0.5, 1.0], [0.5, 1.0], [1.06, 0.6], [1, 0]], P = prof.length;
+    const cells = new Map<string, Buf>(), st = this.quality === 'high' ? 4.5 : 12; const prof: [number, number][] = [[-1, 0], [-1.06, 0.6], [-0.5, 1.0], [0.5, 1.0], [1.06, 0.6], [1, 0]], P = prof.length;
     this.hedgeSegs.forEach((h) => {
       // One mesh per 900 m square, so hedges behind the camera cost nothing.
       const cell = `${Math.floor(h.a[0] / 900)},${Math.floor(h.a[1] / 900)}`; let B = cells.get(cell); if (!B) cells.set(cell, (B = { pos: [], nor: [], uv: [], co: [], idx: [] })); const { pos, nor, uv, co, idx } = B;
@@ -182,8 +182,10 @@ export class Vegetation {
   }
 
   /** Simple solids that cast shadows for trees drawn as cards. */
-  private shadow!: THREE.InstancedMesh;
-  private proxies() { const g = new THREE.IcosahedronGeometry(1, 1), m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false }); this.shadow = new THREE.InstancedMesh(g, m, 9000); this.shadow.castShadow = true; this.shadow.frustumCulled = false; this.shadow.count = 0; this.group.add(this.shadow); }
+  private shadow!: THREE.InstancedMesh; private casters = 0;
+  private proxies() { const g = new THREE.IcosahedronGeometry(1, 1), m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false }); this.shadow = new THREE.InstancedMesh(g, m, 9000); this.shadow.castShadow = true; this.shadow.frustumCulled = false; this.shadow.count = 0; this.group.add(this.shadow);
+    // They exist only for the shadow map, so the picture itself should not pay for them.
+    this.shadow.onBeforeShadow = () => { this.shadow.count = this.casters; }; this.shadow.onAfterShadow = () => { this.shadow.count = 0; }; }
 
   /** Blades of grass and corn in a patch that follows the camera. */
   private grassU = { uFocus: { value: v() } }; private grass?: THREE.Mesh;
@@ -222,7 +224,7 @@ export class Vegetation {
     each(cam, R, (t, d) => { if (d >= R || n[t.k] >= this.cap) return; q.setFromAxisAngle(up, t.rot); M.compose(p.set(t.x, t.y, t.z), q, sc.setScalar(t.s)); this.near[t.k].leaf.setMatrixAt(n[t.k], M); this.near[t.k].wood.setMatrixAt(n[t.k]++, M); });
     this.near.forEach((x, i) => { for (const y of [x.leaf, x.wood]) { y.count = n[i]; y.instanceMatrix.needsUpdate = true; } });
     each(focus, Math.min(1500, cam.distanceTo(focus) * 1.2 + 200), (t, d) => { if (d < R || far >= 9000) return; const s = SPECIES[t.k], y = (s.h + s.base) / 2; M.compose(p.set(t.x, t.y + y * t.s, t.z), q.identity(), sc.set(s.r * 0.86 * t.s, ((s.h - s.base) / 2) * t.s, s.r * 0.86 * t.s)); this.shadow.setMatrixAt(far++, M); });
-    this.shadow.count = far; this.shadow.instanceMatrix.needsUpdate = true;
+    this.casters = far; this.shadow.instanceMatrix.needsUpdate = true;
     // Dress nearby hedges with sprays.
     const B = this.bush, cap = B.leaf.instanceMatrix.count, HR = this.quality === 'high' ? 190 : 60; let b = 0;
     for (const h of this.hedgeSegs) { const mx = (h.a[0] + h.b[0]) / 2, mz = (h.a[1] + h.b[1]) / 2; if (Math.hypot(mx - cam.x, mz - cam.z) > HR + h.L / 2) continue; const dx = (h.b[0] - h.a[0]) / h.L, dz = (h.b[1] - h.a[1]) / h.L; for (let s = 0.8; s < h.L && b < cap; s += 1.55) { const x = h.a[0] + dx * s, z = h.a[1] + dz * s; if (Math.hypot(x - cam.x, z - cam.z) > HR) continue; const w = Math.sin(s * 1.31 + mx) * Math.sin(s * 0.37 + mz); q.setFromAxisAngle(up, Math.atan2(-dz, dx) + (Math.floor(s) % 2 ? Math.PI : 0)); M.compose(p.set(x, ground(x, z) - 0.1, z), q, sc.set(1, h.H / 1.95 * (1 + w * 0.13), h.W)); B.leaf.setMatrixAt(b++, M); } }
