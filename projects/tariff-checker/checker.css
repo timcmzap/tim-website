@@ -12,16 +12,6 @@
   --elec: #F2A20C;
   --gas: #3D7BD9;
   --focus: #1A1410;
-  --house-line: #3A2A20;
-  --wall-a: #FFFDF9;
-  --wall-b: #FBE2C8;
-  --wall-c: #EFC7A4;
-  --roof-a: #7A6A62;
-  --roof-b: #C96F4A;
-  --roof-c: #8E5B45;
-  --pane: #CFE1E8;
-  --lit: #FFC24A;
-  --leaf: #A9BE8C;
 }
 [data-theme="dark"] .tc {
   --go: #FF8A5B;
@@ -32,16 +22,6 @@
   --elec: #FFB627;
   --gas: #6FA3F2;
   --focus: #FBF6EF;
-  --house-line: #0E0B09;
-  --wall-a: #4A4038;
-  --wall-b: #5B4535;
-  --wall-c: #6B4A36;
-  --roof-a: #2E2823;
-  --roof-b: #7A3F28;
-  --roof-c: #47301F;
-  --pane: #2B3439;
-  --lit: #FFC24A;
-  --leaf: #44523A;
 }
 
 .tc ::selection { background: var(--btn); color: var(--on-btn); }
@@ -95,7 +75,7 @@
 [data-theme="dark"] .error { color: #FF9C8F; }
 
 /* ---------- 1. Postcode ---------- */
-.start { padding-top: clamp(48px, 9vh, 104px); text-align: center; }
+.start { padding-top: clamp(40px, 6vh, 88px); text-align: center; }
 .start h1 { max-width: 13ch; margin: 0 auto 20px; font-size: clamp(2.7rem, 7vw, 5rem); line-height: 1; }
 .start__sub { text-wrap: balance !important; max-width: 56ch; margin: 0 auto 32px; font-size: 1.15rem; }
 .start__note { text-wrap: balance !important; max-width: 60ch; margin: 18px auto 0; font-size: 0.95rem; }
@@ -112,36 +92,18 @@
 .postcode input::placeholder { color: var(--ink-2); font-weight: 400; opacity: 1; }
 .postcode .go { min-width: 148px; }
 
-.street-wrap { margin-top: clamp(36px, 7vh, 72px); height: 203px; overflow: hidden; display: flex; justify-content: center; border-bottom: 1px solid var(--line); background: linear-gradient(transparent, var(--bg-2)); }
-.street { flex: none; }
+.street-wrap { --h: clamp(210px, 27vh, 320px); position: relative; margin-top: clamp(20px, 3.5vh, 48px); height: var(--h); overflow: hidden; border-bottom: 1px solid var(--line); background: linear-gradient(transparent 35%, var(--bg-2)); }
+.street { position: absolute; top: 0; left: 50%; width: calc(var(--h) * 9.1); height: var(--h); transform: translateX(-50%); -webkit-mask: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); mask: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.street img { position: absolute; top: 0; left: 50%; height: var(--h); width: auto; max-width: none; transform: translateX(-50%); }
+.street img.on { opacity: 0; } .street.lit img.on { opacity: 1; transition: opacity 0.8s var(--ease); }
+.street-wrap canvas { position: absolute; inset: 0; width: 100%; height: var(--h); pointer-events: none; }
 .about { display: grid; grid-template-columns: 1fr 2fr; gap: 24px 48px; padding-top: 72px; }
 .about h2 { font-size: 1.7rem; margin: 0; }
 .about__text { max-width: 64ch; }
 
-/* The drawings */
-.tc .street *, .tc .house * { stroke: var(--house-line); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.tc .wall.a { fill: var(--wall-a); } .tc .wall.b { fill: var(--wall-b); } .tc .wall.c { fill: var(--wall-c); }
-.tc .roof.a { fill: var(--roof-a); } .tc .roof.b { fill: var(--roof-b); } .tc .roof.c { fill: var(--roof-c); }
-.tc .brick { fill: var(--roof-c); } .tc .pot { fill: var(--roof-b); } .tc .cap { fill: var(--roof-a); }
-.tc .pane { fill: var(--pane); }
-.tc .tile, .tc .cell { stroke-opacity: 0.35; }
-.tc .solar { fill: #2C4A78; } .tc .cell { stroke: #fff; }
-.tc .glazing, .tc .ln, .tc .rail, .tc .post, .tc .trunk, .tc .cable { fill: none; }
-.tc .unit { fill: var(--wall-a); } .tc .body { fill: var(--btn); } .tc .wheel { fill: var(--house-line); }
-.tc .leaf { fill: var(--leaf); stroke: none !important; }
-.tc .door1 { fill: #2F5D50; } .tc .door2 { fill: #E2551F; } .tc .door3 { fill: #2C4A78; } .tc .door4 { fill: #F2A20C; }
-.tc .knob { fill: var(--lit); stroke: none !important; }
-.tc .ground { stroke: var(--house-line); stroke-width: 2; }
-.tc .mute { opacity: 0.28; }
-[data-theme="dark"] .tc .ground { stroke: var(--ink-3); }
-[data-theme="dark"] .tc .post, [data-theme="dark"] .tc .cable, [data-theme="dark"] .tc .trunk { stroke: #75695D; }
-.tc .post + .fan { fill: var(--lit); }
-
-/* The one bit of show: the street's lights come on, and flicker through while
- * the postcode is being looked up. */
-@keyframes lights { from { fill: var(--pane); } to { fill: var(--lit); } }
-.street .win:nth-of-type(3n+1) .pane { animation: lights 0.5s var(--ease) calc(0.5s + var(--i) * 70ms) both; }
-.busy .street .win .pane { animation: lights 0.7s ease-in-out calc(var(--i) * 60ms) infinite alternate both; }
+/* The pictures of homes: the page's theme picks day or dusk */
+.tc .by-dusk, [data-theme="dark"] .tc .by-day { display: none; }
+[data-theme="dark"] .tc .by-dusk { display: revert; }
 
 /* ---------- 2. Address ---------- */
 .view[data-view="homes"], .view[data-view="questions"], .view[data-view="result"] { padding: 40px 0 0; }
@@ -191,15 +153,17 @@
 .pick input:focus-visible + span { outline: 3px solid var(--go); outline-offset: 3px; }
 
 .ask--houses .ask__options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-.ask--houses .pick { flex-direction: column; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: var(--radius-md); padding: 14px 10px 6px; transition: border-color 0.15s, box-shadow 0.15s; }
+.ask--houses .pick { flex-direction: column; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: var(--radius-md); padding: 10px 4px 6px; transition: border-color 0.15s, box-shadow 0.15s; }
 .ask--houses .pick:hover { border-color: var(--ink); }
 .ask--houses .pick:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ask--houses .pick:has(:focus-visible) { outline: 3px solid var(--go); outline-offset: 3px; }
-.ask--houses .pick input:checked + span, .ask--houses .pick span { background: none; border: 0; color: var(--ink); outline: 0 !important; padding: 8px 2px; min-height: 52px; }
-.house { display: block; width: 100%; height: auto; }
-.ask--houses .house { max-width: 170px; margin: 0 auto; }
-.pick .pane { transition: fill 0.2s; }
-.pick:has(:checked) g:not(.mute) > .win .pane, .home__top g:not(.mute) > .win .pane { fill: var(--lit); }
+.ask--houses .pick input:checked + span, .ask--houses .pick input + span { background: none; border: 0; color: var(--ink); outline: 0 !important; padding: 8px 2px; min-height: 52px; }
+.pick .house, .home__top .house { position: relative; display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; aspect-ratio: 4 / 3; }
+.house img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Choosing a home puts its lights on */
+@keyframes lights { from { opacity: 0; } }
+.pick .house img.on { display: none; }
+html:not([data-theme="dark"]) .pick:has(:checked) .house img.by-day.on, [data-theme="dark"] .pick:has(:checked) .house img.by-dusk.on { display: block; animation: lights 0.35s var(--ease); }
 .go--wide { justify-self: start; min-width: 240px; }
 
 /* Joined-up options, for short questions */
@@ -253,7 +217,7 @@
 .day__axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.82rem; color: var(--ink-2); }
 
 .result__home { padding: 24px; background: var(--bg-2); border-radius: var(--radius-lg); }
-.home__top { width: 190px; margin: 0 auto 14px; }
+.home__top { width: 100%; max-width: 280px; margin: 0 auto 14px; }
 .result__home h2 { font-size: 1.35rem; margin-bottom: 8px; }
 .facts { margin: 0; font-size: 0.96rem; }
 .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }

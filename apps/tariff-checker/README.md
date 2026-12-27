@@ -47,6 +47,25 @@ It says "not on the official register yet" until they join. When they do:
 
 Specification and register: https://d4c64908e821.eu.kongportals.com. Questions: tariffinteroperability@retailenergycode.co.uk.
 
+## The pictures of homes
+
+The street and the seven homes are renders of 3D models, made by the scripts in `render/`. Claude wrote the models as code. There are no photos, stock models or image-generator pictures.
+
+- `homes.js` and `street.js` hold the buildings, in metres. `kit.js` holds the parts (windows, doors, tiles, chimneys, hedges) and `materials.js` the surfaces.
+- `pathtracer.js` follows light around the scene on the graphics chip. It saves daylight, dusk and lamplight apart, and `finish.py` mixes them into day and dusk, lights off and on.
+
+After a change, render the pictures it affects (about a minute a home, longer for the street), then develop them. It needs Chrome, Python with Pillow and numpy, and the packages in `apps/uk-electricity-map/node_modules`.
+
+```bash
+node apps/tariff-checker/render/render.mjs /tmp/homes '[["semi",{"spp":220}]]'
+```
+
+```bash
+python3 apps/tariff-checker/render/finish.py page /tmp/homes projects/tariff-checker semi
+```
+
+The names are `street`, `detached`, `semi`, `end`, `mid`, `bungalow`, `flats` and `converted`. For a quick look, use a low `spp` and `finish.py look /tmp/homes semi`.
+
 ## Where the numbers come from
 
 | What | Source | Changes |

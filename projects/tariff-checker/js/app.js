@@ -1,7 +1,7 @@
 /* The page: which view is showing, what we know so far, and what to draw.
  * The sums live in usage.js, tariffs.js and grants.js. */
 import { EPC_ENDPOINT } from './config.js';
-import { house, street } from './houses.js';
+import { house, lightStreet } from './houses.js';
 import { bedroomsFrom, estimateUsage, loadUsageTable, withBill } from './usage.js';
 import { checkRate, loadTariffs, quoteOffer, rankTariffs } from './tariffs.js';
 import { CHECKED, findGrants } from './grants.js';
@@ -150,8 +150,10 @@ $('#postcode-form').addEventListener('submit', async e => {
   }
 });
 
+let streetBusy;
 function busy(on) {
   document.body.classList.toggle('busy', on);
+  streetBusy(on);
   const b = $('#postcode-form .go');
   b.setAttribute('aria-disabled', on);
   b.firstElementChild.textContent = on ? 'Looking' : startLabel;
@@ -292,7 +294,7 @@ function drawResult() {
   const h = state.home;
   $('#where').innerHTML = `${esc(state.address || state.place.postcode).replace(state.place.postcode, state.place.postcode.replace(' ', '&nbsp;'))} <button type="button" class="textlink" id="change">Change</button>`;
   $('#home').innerHTML = `
-    <div class="home__top">${house(h.type)}</div>
+    <div class="home__top">${house(h.type, true)}</div>
     <h2>Your home</h2>
     ${homeFacts(h)}
     <p class="home__edit"><button type="button" class="textlink" id="edit-home">${h.fromEpc ? 'Something changed? Edit these' : 'Edit these'}</button></p>
@@ -699,7 +701,6 @@ document.addEventListener('click', async e => {
 if (!EPC_ENDPOINT) document.querySelectorAll('[data-epc]').forEach(el => { el.textContent = el.dataset.epc; });
 const startLabel = $('#postcode-form .go').textContent.trim();
 
-$('#street').innerHTML = street();
-document.querySelectorAll('#street .win').forEach((w, i) => w.style.setProperty('--i', (i * 7) % 23));
+streetBusy = lightStreet($('#street'));
 document.querySelectorAll('[data-licence]').forEach(el => el.append($('#licence').content.cloneNode(true)));
 history.replaceState({ view: 'start' }, '', location.pathname);
