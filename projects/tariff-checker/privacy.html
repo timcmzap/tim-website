@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy notice · Tariff checker</title>
+  <meta name="description" content="How personal data is processed when you use the tariff checker." />
+  <script>
+    // Set the theme before the first paint, so dark mode does not flash cream.
+    try { document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="../../assets/styles.css" />
+  <link rel="stylesheet" href="checker.css" />
+</head>
+<body class="tc">
+<nav class="nav">
+  <div class="nav__inner">
+    <a class="nav__brand" href="../../index.html">tim<span>.</span></a>
+    <div class="nav__links">
+      <a href="../../work.html">Work</a>
+      <a href="../../projects.html">Projects</a>
+      <a href="../../blog/index.html">Blog</a>
+      <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <div class="container medium privacy">
+    <a class="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Tariff checker</a>
+    <h1>Privacy notice</h1>
+    <p class="sub">This notice explains how personal data is processed when you use the tariff checker (the “Service”).</p>
+
+    <h2>1. Data controller</h2>
+    <p>The operator of this website is the data controller for the Service. Enquiries and requests can be made using the contact link at the foot of this page.</p>
+
+    <h2>2. Data processed</h2>
+    <p>The Service may process:</p>
+    <ul>
+      <li>the postcode you enter and the address you select;</li>
+      <li>information from the Energy Performance Certificate for that address, obtained from the public register for England and Wales;</li>
+      <li>information you provide about your home, energy use or tariff, which is processed on your device and is not sent to the operator; and</li>
+      <li>technical data, such as your IP address and browser type, which is processed automatically by hosting and infrastructure providers.</li>
+    </ul>
+
+    <h2>3. Purposes and lawful basis</h2>
+    <p>Data is processed to provide the energy, tariff and grant information you request, and to keep the Service secure. The lawful basis is legitimate interests under Article 6(1)(f) of the UK GDPR, namely providing and protecting the Service.</p>
+
+    <h2>4. Recipients</h2>
+    <p>Data may be disclosed, only so far as needed to provide the Service, to:</p>
+    <ul>
+      <li>public bodies that maintain official registers;</li>
+      <li>providers of postcode and energy tariff data; and</li>
+      <li>hosting, infrastructure and content delivery providers.</li>
+    </ul>
+    <p>Personal data is not sold or used for marketing.</p>
+
+    <h2>5. International transfers</h2>
+    <p>Some providers may process technical data outside the United Kingdom. Where they do, transfers are made under the safeguards those providers have in place under data protection law.</p>
+
+    <h2>6. Retention</h2>
+    <p>The operator does not keep a record of the postcodes, addresses, certificates or answers used in the Service. Providers may retain technical logs for a limited period under their own policies.</p>
+
+    <h2>7. Cookies and similar technologies</h2>
+    <p>The Service does not use advertising or analytics cookies. Your display preference may be stored on your device.</p>
+
+    <h2>8. Your rights</h2>
+    <p>Subject to data protection law, you may have the right to access, correct or erase your personal data, to restrict its processing, and to <strong>object to processing based on legitimate interests</strong>. Requests about the content or publication of a certificate should be made to the <a href="https://www.gov.uk/find-energy-certificate" target="_blank" rel="noopener">official register</a>.</p>
+    <p>You may also complain to the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">Information Commissioner’s Office</a>.</p>
+
+    <h2>9. Changes</h2>
+    <p>This notice may be updated from time to time. The current version is published on this page.</p>
+    <p class="terms">Last updated: 27 December 2026</p>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <div class="footer__meta">© <span data-year></span> Tim Maxwell</div>
+    <div class="footer__socials">
+      <a href="https://www.linkedin.com/in/timconstablemaxwell/" aria-label="LinkedIn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 2h-17A1.5 1.5 0 002 3.5v17A1.5 1.5 0 003.5 22h17a1.5 1.5 0 001.5-1.5v-17A1.5 1.5 0 0020.5 2zM8 19H5v-9h3zM6.5 8.25A1.75 1.75 0 118.3 6.5a1.78 1.78 0 01-1.8 1.75zM19 19h-3v-4.74c0-1.42-.6-1.93-1.38-1.93A1.74 1.74 0 0013 14.19a.66.66 0 000 .14V19h-3v-9h2.9v1.3a3.11 3.11 0 012.7-1.4c1.55 0 3.36.86 3.36 3.66z"/></svg>
+      </a>
+    </div>
+  </div>
+</footer>
+<script src="../../assets/main.js"></script>
+</body>
+</html>

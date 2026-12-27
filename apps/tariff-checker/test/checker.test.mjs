@@ -79,25 +79,30 @@ test('improvement costs are readable whatever the certificate did to the pound s
   assert.equal(tidyCost(null), null);
 });
 
-const ask = (q, opts = {}, headers = {}) => handleEpc(new Request(`http://x/api/epc${q}`, { headers }), { token: 't', ...opts });
+const ask = (what, opts = {}, headers = {}) => handleEpc(new Request('http://x/api/epc', { method: 'POST', body: JSON.stringify(what), headers }), { token: 't', ...opts });
 
 test('the lookup refuses other sites, bad input and a missing key', async () => {
-  assert.equal((await ask('?postcode=BS65BE', {}, { origin: 'https://evil.example' })).status, 403);
-  assert.equal((await ask('?postcode=nonsense')).status, 400);
-  assert.equal((await ask('?certificate=../../secrets')).status, 400);
-  assert.equal((await ask('?postcode=BS65BE', { token: '' })).status, 503);
+  assert.equal((await ask({ postcode: 'BS65BE' }, {}, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await ask({ postcode: 'nonsense' })).status, 400);
+  assert.equal((await ask(null)).status, 400);
+  assert.equal((await ask({ postcode: 'BS65BE' }, { needOrigin: true })).status, 403, 'hosted: only from a web page');
+  const pre = await handleEpc(new Request('http://x/', { method: 'OPTIONS', headers: { origin: 'https://timcmaxwell.com' } }), {});
+  assert.deepEqual([pre.status, pre.headers.get('access-control-allow-methods')], [204, 'POST, OPTIONS']);
+  assert.equal((await handleEpc(new Request('http://x/?postcode=BS65BE'), { token: 't' })).status, 405, 'no postcodes in web addresses');
+  assert.equal((await ask({ certificate: '../../secrets' })).status, 400);
+  assert.equal((await ask({ postcode: 'BS65BE' }, { token: '' })).status, 503);
 });
 
 test('the lookup calls the right address and hides upstream errors', async () => {
   const seen = [];
   const fetchImpl = async (url, o) => { seen.push([String(url), o.headers.authorization]); return Response.json({ data: [] }); };
-  const res = await ask('?postcode=bs6%205be', { fetchImpl }, { origin: 'https://timcmaxwell.com' });
+  const res = await ask({ postcode: 'bs6 5be' }, { fetchImpl }, { origin: 'https://timcmaxwell.com' });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { homes: [] });
   assert.equal(res.headers.get('access-control-allow-origin'), 'https://timcmaxwell.com');
   assert.match(seen[0][0], /\/api\/domestic\/search\?postcode=BS6%205BE/);
   assert.equal(seen[0][1], 'Bearer t');
-  const down = await ask('?postcode=BS65BE', { fetchImpl: async () => new Response('secret detail', { status: 500 }) });
+  const down = await ask({ postcode: 'BS65BE' }, { fetchImpl: async () => new Response('secret detail', { status: 500 }) });
   assert.equal(down.status, 502);
   assert.deepEqual(await down.json(), { error: 'upstream' });
 });

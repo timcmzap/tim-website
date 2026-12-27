@@ -5,8 +5,11 @@
  * web Response, so the same file runs in the local dev server (dev.mjs) and in a
  * Supabase Edge Function (supabase/functions/epc).
  *
- *   GET ?postcode=BS6 5BE          -> { homes: [{ id, address, band, date }] }
- *   GET ?certificate=1111-2222-... -> { home: { ...the few fields we use } }
+ *   POST { postcode: 'BS6 5BE' }          -> { homes: [{ id, address, band, date }] }
+ *   POST { certificate: '1111-2222-...' } -> { home: { ...the few fields we use } }
+ *
+ * It takes a POST because hosts log web addresses, and a postcode or certificate
+ * number in one would end up in those logs.
  *
  * It stores and logs nothing. Certificates are personal data, so only the fields
  * the estimate needs are passed on.
@@ -25,9 +28,9 @@ const ORIGINS = [
 const POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/;
 const CERTIFICATE = /^\d{4}(-\d{4}){4}$/;
 
-export async function handleEpc(request, { token, fetchImpl = fetch } = {}) {
+export async function handleEpc(request, { token, fetchImpl = fetch, needOrigin = false } = {}) {
   const origin = request.headers.get('origin') || '';
-  const allowed = !origin || ORIGINS.some(o => (o instanceof RegExp ? o.test(origin) : o === origin));
+  const allowed = origin ? ORIGINS.some(o => (o instanceof RegExp ? o.test(origin) : o === origin)) : !needOrigin;
   const reply = (status, body) => new Response(body === null ? null : JSON.stringify(body), {
     status,
     headers: {
@@ -36,7 +39,7 @@ export async function handleEpc(request, { token, fetchImpl = fetch } = {}) {
       vary: 'Origin',
       ...(origin && allowed ? {
         'access-control-allow-origin': origin,
-        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-methods': 'POST, OPTIONS',
         'access-control-allow-headers': 'accept, apikey, authorization, content-type',
       } : {}),
     },
@@ -44,12 +47,12 @@ export async function handleEpc(request, { token, fetchImpl = fetch } = {}) {
 
   if (!allowed) return reply(403, { error: 'origin' });
   if (request.method === 'OPTIONS') return reply(204, null);
-  if (request.method !== 'GET') return reply(405, { error: 'method' });
+  if (request.method !== 'POST') return reply(405, { error: 'method' });
   if (!token) return reply(503, { error: 'not_configured' });
 
-  const params = new URL(request.url).searchParams;
-  const postcode = (params.get('postcode') || '').toUpperCase().replace(/\s+/g, '');
-  const certificate = params.get('certificate') || '';
+  const asked = await request.json().catch(() => null) || {};
+  const postcode = String(asked.postcode || '').toUpperCase().replace(/\s+/g, '');
+  const certificate = String(asked.certificate || '');
 
   const call = async (path) => {
     const res = await fetchImpl(API + path, {

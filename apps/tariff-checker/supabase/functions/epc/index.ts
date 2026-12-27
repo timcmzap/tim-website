@@ -2,4 +2,4 @@
 // Deploy steps are in apps/tariff-checker/README.md.
 import { handleEpc } from '../../../server/epc.mjs';
 
-Deno.serve((request: Request) => handleEpc(request, { token: Deno.env.get('EPC_API_TOKEN') }));
+Deno.serve((request: Request) => handleEpc(request, { token: Deno.env.get('EPC_API_TOKEN'), needOrigin: true }));

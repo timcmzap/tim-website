@@ -258,6 +258,7 @@
 .facts { margin: 0; font-size: 0.96rem; }
 .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .facts dt { color: var(--ink-2); } .facts dd { margin: 0; text-align: right; font-weight: 500; }
+.home__edit { margin: 10px 0 0; font-size: 0.96rem; }
 .band { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; color: #1A1410; background: #F2C230; }
 .band--A, .band--B { background: #4DB36B; } .band--C { background: #A5CC4B; } .band--D { background: #F6D23C; }
 .band--E { background: #F5B04A; } .band--F { background: #F08C4A; } .band--G { background: #E9755F; }
@@ -348,6 +349,14 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .licence { margin-top: 22px; font-size: 0.9rem; color: var(--ink-2); }
 .licence summary { cursor: pointer; padding: 6px 0; }
 .licence p, .licence li { max-width: 75ch; margin-bottom: 0.7em; }
+
+/* ---------- Privacy page ---------- */
+.privacy { padding-top: 56px; padding-bottom: 88px; }
+.privacy .back { text-decoration: none; }
+.privacy h2 { margin: 36px 0 10px; font-size: 1.35rem; }
+.privacy p, .privacy li { max-width: 66ch; }
+.privacy ul { margin: 0 0 16px; padding-left: 20px; } .privacy li { margin-bottom: 8px; }
+.privacy a:not(.back) { color: var(--go); font-weight: 500; }
 
 /* ---------- Smaller screens ---------- */
 @media (max-width: 960px) {

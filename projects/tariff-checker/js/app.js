@@ -72,6 +72,11 @@ async function json(url, ms = 12000) {
   return { ok: res.ok, status: res.status, body };
 }
 
+const askEpc = async what => {
+  const res = await fetch(EPC_ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(what), signal: AbortSignal.timeout(15000) });
+  return { ok: res.ok, body: await res.json().catch(() => null) };
+};
+
 async function findPlace(postcode) {
   const q = encodeURIComponent(postcode);
   let pc, gsp;
@@ -98,7 +103,7 @@ async function findHomes(place) {
   if (place.country === 'Scotland') return { homes: [], why: 'Scotland keeps its energy certificates on a separate register that I can’t search, so I’ll ask you instead.' };
   if (!EPC_ENDPOINT) return { homes: [], why: 'Five quick questions, and only three of them have to be answered.' };
   try {
-    const { ok, body } = await json(`${EPC_ENDPOINT}?postcode=${encodeURIComponent(place.postcode)}`, 15000);
+    const { ok, body } = await askEpc({ postcode: place.postcode });
     if (!ok) throw new Error();
     if (body.sample) $('#sample').hidden = false;
     return { homes: body.homes, why: `There are no energy certificates for ${place.postcode}, so I’ll ask you instead.` };
@@ -189,7 +194,7 @@ $('#homes').addEventListener('click', async e => {
   button.classList.add('chosen');
   $('#live').textContent = 'Reading the certificate and pricing tariffs';
   try {
-    const { ok, body } = await json(`${EPC_ENDPOINT}?certificate=${encodeURIComponent(listing.id)}`, 15000);
+    const { ok, body } = await askEpc({ certificate: listing.id });
     state.address = `${listing.address}, ${state.place.postcode}`;
     if (!ok || !body?.home) { drawQuestions('I couldn’t open that certificate, so I’ll ask you instead.'); return show('questions'); }
     const { home } = body;
@@ -215,12 +220,13 @@ const choices = (name, legend, options, { value = null, hint = '', cls = '', opt
     <p class="error" role="alert" hidden></p>
   </fieldset>`;
 
+const bedsOf = home => home.beds || bedroomsFrom(home.rooms, home.area);
 function drawQuestions(why, known = {}) {
   state.partial = known;
   $('#questions-sub').textContent = why;
   $('#questions').innerHTML = [
     choices('type', 'What kind of home is it?', Object.entries(TYPE_NAMES).map(([v, n]) => [v, n, house(v)]), { cls: 'ask--houses', value: known.type }),
-    choices('beds', 'How many bedrooms?', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5 or more']], { value: bedroomsFrom(known.rooms, known.area) }),
+    choices('beds', 'How many bedrooms?', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5 or more']], { value: bedsOf(known) }),
     choices('heating', 'How is it heated?', ['gas', 'heatpump', 'storage', 'electric', 'other', 'communal'].map(v => [v, HEATING_NAMES[v]]), { value: known.heating }),
     choices('age', 'When was it built?', Object.entries(AGE_NAMES), { optional: true, hint: 'Skip this one if you’re not sure.', value: known.age }),
     choices('adults', 'How many adults live there?', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5 or more']], { optional: true, value: state.people.adults }),
@@ -252,16 +258,19 @@ $('#questions').addEventListener('submit', async e => {
   button.firstElementChild.textContent = 'Pricing tariffs';
   state.people.adults = Number(f.get('adults')) || null;
   const known = state.partial || {};
-  await toResult({ ...known, type: f.get('type'), beds: Number(f.get('beds')), heating: f.get('heating'), age: f.get('age') || null, fromEpc: Boolean(known.band) });
+  const beds = Number(f.get('beds'));
+  const home = { ...known, type: f.get('type'), beds, heating: f.get('heating'), age: f.get('age') || null, fromEpc: Boolean(known.band) };
+  if (bedsOf(known) && bedsOf(known) !== beds) home.area = home.rooms = null; // they know better than an old certificate
+  await toResult(home, { bill: known.heating === home.heating ? state.bill : null });
   button.setAttribute('aria-disabled', 'false');
   button.firstElementChild.textContent = 'See my tariffs';
 });
 
 /* ---------- 4. Result ---------- */
 
-async function toResult(home) {
+async function toResult(home, { bill = null } = {}) {
   state.home = home;
-  state.bill = null;
+  state.bill = bill;
   state.editing = false;
   state.showAll = false;
   state.quoting = null;
@@ -286,6 +295,7 @@ function drawResult() {
     <div class="home__top">${house(h.type)}</div>
     <h2>Your home</h2>
     ${homeFacts(h)}
+    <p class="home__edit"><button type="button" class="textlink" id="edit-home">${h.fromEpc ? 'Something changed? Edit these' : 'Edit these'}</button></p>
     <form id="home-questions">
       ${choices('adults', 'Adults at home', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5+']], { cls: 'ask--seg', value: state.people.adults })}
       ${choices('ev', 'Electric car charged at home', [['no', 'No'], ['yes', 'Yes']], { cls: 'ask--seg', value: state.people.ev ? 'yes' : 'no' })}
@@ -507,7 +517,7 @@ function quoteRow(s, r) {
   if (state.quoting === s.id) return `<div class="quote quote--open">${quoteForm(s, q)}</div>`;
   const cost = q && r?.all.find(o => o.id === q.id)?.cost.total;
   const gap = cost && Math.round(cost) - Math.round(r.best.cost.total);
-  const said = !q ? (s === ANYONE ? 'Any other supplier, or the tariff you’re on now' : '')
+  const said = q && !cost ? 'Edit this to add the gas rates, then I can rank it' : !q ? (s === ANYONE ? 'Any other supplier, or the tariff you’re on now' : '')
     : `${gbp(cost)} a year. ${r.best.id === q.id ? 'That’s my pick for you' : gap > 0 ? `${gbp(gap)} more than ${esc(fullName(r.best))}` : gap < 0 ? `${gbp(-gap)} less than ${esc(fullName(r.best))}` : `The same as ${esc(fullName(r.best))}`}`;
   return `<div class="quote"><span class="row__name"><strong>${q ? esc(q.name) : s.name}</strong>${said ? `<small>${said}</small>` : ''}</span>
     <span class="quote__do">${!q && s.rates ? outLink(s.rates, s.link) : ''}<button class="small" type="button" data-quote="${s.id}">${q ? 'Edit' : 'Add rates'}<span class="sr"> for ${s.name}</span></button>${q ? `<button class="textlink" type="button" data-unquote="${s.id}">Remove<span class="sr"> ${esc(q.name)}</span></button>` : ''}</span></div>`;
@@ -614,7 +624,7 @@ function drawMethod(use) {
       ${h.heating === 'communal' ? '<p>Shared heating is usually billed by your building, so this is only your electricity.</p>' : ''}` : ''}
     <h3>The prices</h3><p>These are the rates each supplier publishes for your area for ${longDate(t.at)}, about when a switch would go through. I’ve assumed they hold for a year. A variable tariff can go up or down in that time.</p>
     <p>Octopus, E.ON Next and EDF publish their prices openly, so I fetch those. ${toAdd().length ? `${joinWords(toAdd().map(s => s.short))} ${toAdd().length > 1 ? 'don’t' : 'doesn’t'} yet, so I need you to copy in their rates. From 18 February 2027 every supplier has to publish electricity prices in one shared format, and I plan to use that.` : 'British Gas and Fuse come from the shared format every electricity supplier now has to publish.'} OVO, ScottishPower and the rest aren’t here, so have a look at them too.</p>
-    <h3>Your details</h3><p>I don’t store your postcode, address or answers. To look things up, your postcode goes to postcodes.io and Octopus’s open data${h.fromEpc ? ', and to the government’s certificate register' : ''}.</p>
+    <h3>Your details</h3><p>I don’t store your postcode, address or answers. <a class="link" href="privacy.html">More on privacy</a>. To look things up, your postcode goes to postcodes.io and Octopus’s open data${h.fromEpc ? ', and to the government’s certificate register' : ''}.</p>
     <h3>Sources</h3><ul>
       <li>${outLink('https://www.gov.uk/government/collections/national-energy-efficiency-data-need-framework', 'Metered use by type of home, DESNZ')}</li>
       ${h.fromEpc ? `<li>${outLink('https://get-energy-performance-data.communities.gov.uk/', 'Energy Performance Certificates, MHCLG')}</li>` : ''}
@@ -674,8 +684,13 @@ $('#list').addEventListener('toggle', e => {
   if (id) state.open[e.target.open ? 'add' : 'delete'](id);
 }, true);
 document.addEventListener('click', async e => {
+  if (e.target.id === 'edit-home') {
+    const h = state.home;
+    drawQuestions(h.fromEpc ? `I filled these in from your ${h.date ? `${monthYear(h.date)} ` : ''}certificate. Change anything that’s out of date.` : 'Change anything that isn’t right.', h);
+    show('questions');
+  }
   if (e.target.id === 'change') { show('start'); $('#postcode').select(); }
-  if (e.target.closest('#retry')) await toResult(state.home);
+  if (e.target.closest('#retry')) await toResult(state.home, { bill: state.bill });
 });
 
 /* ---------- Start ---------- */

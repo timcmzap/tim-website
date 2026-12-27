@@ -17,23 +17,16 @@ Then open http://localhost:8898/projects/tariff-checker/. With an EPC key in `ap
 node --test apps/tariff-checker/test/checker.test.mjs
 ```
 
-## Going live with the address list
+## The address list
 
-The page works on the live site without this. It skips the address list and asks the questions instead.
+The live page gets addresses and certificates from a small Supabase function, `epc`. It is in its own `tariff-checker` project (free plan, London) and doesn't use the project's database.
 
-1. Sign in at https://get-energy-performance-data.communities.gov.uk with GOV.UK One Login and copy your bearer token.
-2. Save it as `EPC_API_TOKEN=…` in `apps/tariff-checker/.env`. Git ignores that file. Restart the local server and try a postcode.
-3. Put the function on Supabase, from this folder. Use your own project ref:
-   `supabase secrets set --env-file .env --project-ref <ref>`, then
-   `supabase functions deploy epc --no-verify-jwt --project-ref <ref>`
-4. Put the function's address in `LIVE` in `projects/tariff-checker/js/config.js`.
-
-Never put the token in anything under `projects/`. That folder is public.
-
-**Before step 4, settle two things:**
-
-- **Address licence.** Ordnance Survey and Royal Mail only allow EPC addresses to be used for [listed purposes](https://get-energy-performance-data.communities.gov.uk/guidance/licensing-restrictions) to do with the energy performance of buildings. Helping an occupier understand their own home fits. Matching tariffs may not. Ask MHCLG (mhclg.digital-services@communities.gov.uk) first.
-- **Personal data.** Handling certificates for named addresses makes you a data controller. The function stores and logs nothing, but the site has no privacy notice yet.
+- **Key.** The EPC bearer token is stored twice: as the secret `EPC_API_TOKEN` in Supabase (Edge Functions → Secrets), and in `apps/tariff-checker/.env` for the local server. Git ignores that file. Never put the token in anything under `projects/`, which is public. New tokens come from https://get-energy-performance-data.communities.gov.uk.
+- **Access.** JWT checks are off because the page has no key to send. The function only answers requests that say they come from timcmaxwell.com or localhost. That stops other websites, but not someone who fakes the header.
+- **Redeploying.** Send `index.ts` and `server/epc.mjs` side by side, import `./epc.mjs`, and keep JWT checks off.
+- **Switching it off.** Empty `LIVE` in `projects/tariff-checker/js/config.js`. The page goes straight to the questions. It does the same if the function is down, or if Supabase pauses the project because nobody uses it.
+- **Address licence.** Ordnance Survey and Royal Mail allow EPC addresses to be used for [listed purposes](https://get-energy-performance-data.communities.gov.uk/guidance/licensing-restrictions), including helping occupiers understand and improve their building's efficiency. The page doesn't name tariffs. Their full notice has to appear wherever addresses are shown, so keep it in `index.html`.
+- **Personal data.** The function stores and logs nothing, and takes postcodes in the request body so they stay out of Supabase's logs. `projects/tariff-checker/privacy.html` is the notice. Update it if any of this changes.
 
 ## British Gas and Fuse
 

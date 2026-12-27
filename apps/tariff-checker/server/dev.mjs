@@ -31,22 +31,24 @@ async function sampleHomes() {
   }));
 }
 
-async function sample(url) {
+async function sample({ postcode, certificate }) {
   const homes = await sampleHomes();
-  if (url.searchParams.has('postcode')) return { sample: true, homes: homes.map(h => h.listing) };
-  const hit = homes.find(h => h.listing.id === url.searchParams.get('certificate'));
+  if (postcode) return { sample: true, homes: homes.map(h => h.listing) };
+  const hit = homes.find(h => h.listing.id === certificate);
   return hit && { sample: true, home: hit.home };
 }
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   if (url.pathname === '/api/epc') {
+    let sent = '';
+    for await (const chunk of req) sent += chunk;
     if (!TOKEN) {
-      const body = await sample(url);
+      const body = await sample(JSON.parse(sent || '{}'));
       res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' });
       return res.end(JSON.stringify(body || { error: 'not_found' }));
     }
-    const out = await handleEpc(new Request(url, { method: req.method, headers: req.headers }), { token: TOKEN });
+    const out = await handleEpc(new Request(url, { method: req.method, headers: req.headers, body: sent || undefined }), { token: TOKEN });
     res.writeHead(out.status, Object.fromEntries(out.headers));
     return res.end(await out.text());
   }

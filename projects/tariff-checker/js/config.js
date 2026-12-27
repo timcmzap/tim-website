@@ -1,10 +1,9 @@
 /* Where the page finds the EPC lookup.
  *
- * Leave LIVE empty and the site still works: it skips the address list and asks
- * the questions instead. Once the Supabase function is deployed, put its address
- * here, e.g. 'https://<project>.supabase.co/functions/v1/epc'.
- * Steps are in apps/tariff-checker/README.md. */
-const LIVE = '';
+ * LIVE is the Supabase function. On your own computer the page uses the local
+ * server instead. Empty LIVE to switch the address list off: the page then goes
+ * straight to the questions. Details are in apps/tariff-checker/README.md. */
+const LIVE = 'https://jvgvccumeirkrlquibeq.supabase.co/functions/v1/epc';
 
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-export const EPC_ENDPOINT = LIVE || (local ? '/api/epc' : '');
+export const EPC_ENDPOINT = local ? '/api/epc' : LIVE;
