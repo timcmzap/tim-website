@@ -10,6 +10,8 @@ A static personal site — plain HTML, CSS, and a sprinkle of JavaScript. No bui
 ├── about.html          About page
 ├── work.html           Work / career timeline
 ├── projects.html       Projects grid (with tag filtering)
+├── projects/           Public pages for the bigger projects
+│   └── tariff-checker/ Energy tariff checker (see apps/tariff-checker/README.md)
 ├── blog/
 │   ├── index.html      Blog post list
 │   ├── post.html       Renders an individual Markdown post

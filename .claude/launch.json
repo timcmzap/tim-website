@@ -12,6 +12,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8899"],
       "port": 8899
+    },
+    {
+      "name": "tariff-checker",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/tariff-checker/server/dev.mjs"],
+      "port": 8898
     }
   ]
 }

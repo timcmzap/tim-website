@@ -18,3 +18,7 @@ Thumbs.db
 
 # Personal working files (not part of the live site)
 *.docx
+
+# Keys. Never commit these
+.env
+.env.*

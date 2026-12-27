@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tariff checker · Tim Maxwell</title>
+  <meta name="description" content="Enter your postcode and see which energy tariff looks cheapest for your home and which grants you might get. Free, no sign-up." />
+  <link rel="canonical" href="https://timcmaxwell.com/projects/tariff-checker/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tim Maxwell" />
+  <meta property="og:title" content="Find a cheaper energy tariff" />
+  <meta property="og:description" content="Enter your postcode and see which tariff looks cheapest for your home and which grants you might get." />
+  <meta property="og:url" content="https://timcmaxwell.com/projects/tariff-checker/" />
+  <meta property="og:image" content="https://timcmaxwell.com/projects/tariff-checker/preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A drawn street of British houses with their windows lit, under the words Find a cheaper energy tariff." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script>
+    // Set the theme before the first paint, so dark mode does not flash cream.
+    try { document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="../../assets/styles.css" />
+  <link rel="stylesheet" href="checker.css" />
+  <script type="module" src="js/app.js"></script>
+</head>
+<body class="tc">
+<nav class="nav">
+  <div class="nav__inner">
+    <a class="nav__brand" href="../../index.html">tim<span>.</span></a>
+    <div class="nav__links">
+      <a href="../../work.html">Work</a>
+      <a href="../../projects.html">Projects</a>
+      <a href="../../blog/index.html">Blog</a>
+      <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<p class="sample" id="sample" hidden>Sample homes. There’s no EPC key on this computer, so these are made-up addresses with real prices.</p>
+<p class="sr" id="live" role="status" aria-live="polite"></p>
+
+<main>
+  <!-- 1. Postcode -->
+  <section class="view" data-view="start">
+    <div class="container start">
+      <h1 tabindex="-1">Find a cheaper energy&nbsp;tariff</h1>
+      <p class="start__sub">Enter your postcode and <span data-epc="answer five quick questions">pick your address</span>. I’ll estimate what your home uses, price it on today’s tariffs, and show any grants you might get.</p>
+      <form class="postcode" id="postcode-form" novalidate>
+        <label class="sr" for="postcode">Your postcode</label>
+        <div class="postcode__box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input id="postcode" name="postcode" type="text" autocomplete="postal-code" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="Your postcode" aria-describedby="postcode-error" />
+          <button class="go" type="submit"><span data-epc="Get started">Find my home</span></button>
+        </div>
+        <p class="error" id="postcode-error" role="alert" hidden></p>
+      </form>
+      <p class="start__note">Free, with no sign-up. Prices come live from Octopus, E.ON Next and EDF, and you can add a quote from British Gas or Fuse. I don’t earn anything if you switch.</p>
+    </div>
+    <div class="street-wrap" id="street"></div>
+    <div class="container about">
+      <h2>How it works</h2>
+      <div class="about__text">
+        <p data-epc="I ask what kind of home you have, how big it is and how it’s heated.">Your address leads to your Energy Performance Certificate. That says what kind of home you have, how it’s heated and how much heat it needs. If you don’t have one, I ask you a few questions instead.</p>
+        <p>I check that against metered use for homes like yours in your region, then price a year on each tariff that Octopus, E.ON Next and EDF sell where you live. British Gas and Fuse don’t share their prices yet, so you can copy in a quote from them.</p>
+        <p>It’s an estimate. The numbers from your own bill will always beat it, and you can type them in at the end.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Address -->
+  <section class="view" data-view="homes" hidden>
+    <div class="container narrow">
+      <button class="back" type="button" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+      <h1 tabindex="-1">Which home is yours?</h1>
+      <p class="sub" id="homes-sub"></p>
+      <div class="filter" id="homes-filter" hidden>
+        <label class="sr" for="filter">Filter addresses</label>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="filter" type="search" autocomplete="off" placeholder="House number or name" />
+      </div>
+      <ul class="homes" id="homes"></ul>
+      <button class="homes__none" type="button" id="not-listed"><span><strong>My home isn’t listed</strong><small>Answer a few questions instead</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div data-licence></div>
+    </div>
+  </section>
+
+  <!-- 3. Questions, when there is no certificate -->
+  <section class="view" data-view="questions" hidden>
+    <div class="container medium">
+      <button class="back" type="button" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+      <h1 tabindex="-1">Tell me about your home</h1>
+      <p class="sub" id="questions-sub"></p>
+      <form id="questions" novalidate></form>
+    </div>
+  </section>
+
+  <!-- 4. Result -->
+  <section class="view" data-view="result" hidden>
+    <div class="container">
+      <p class="where" id="where"></p>
+      <h1 class="answer" id="answer" tabindex="-1"></h1>
+      <div class="result">
+        <div class="result__best" id="best"></div>
+        <aside class="result__home" id="home" aria-label="Your home"></aside>
+        <div class="result__list">
+          <section class="quotes" id="quotes" aria-labelledby="quotes-h"></section>
+          <section id="list" aria-labelledby="list-h"></section>
+        </div>
+      </div>
+      <section class="grants" id="grants" aria-labelledby="grants-h">
+        <div class="grants__ask">
+          <h2 id="grants-h">Grants and discounts</h2>
+          <p>Four quick questions to narrow these down. Your answers stay on this page.</p>
+          <form id="grant-questions"></form>
+        </div>
+        <div class="grants__list" id="grant-list"></div>
+      </section>
+      <section class="upgrades" id="upgrades" aria-labelledby="upgrades-h" hidden></section>
+      <section class="method" id="method"></section>
+      <div data-licence id="result-licence"></div>
+    </div>
+  </section>
+  <noscript><div class="container"><p>This page needs JavaScript to look up prices.</p></div></noscript>
+</main>
+
+<template id="licence">
+  <details class="licence">
+    <summary>Address data notice</summary>
+    <p><strong>Ordnance Survey and Royal Mail Copyright and Database Right Notice</strong></p>
+    <p>This data contains address data (address 1, address 2, address 3, postcode – processed against Ordnance Survey’s Address Base Premium product, which incorporates Royal Mail’s PAF® database (Address Data).</p>
+    <p>MHCLG has published the address data with the consent of Ordnance Survey and Royal Mail Group Limited; Ordnance Survey and Royal Mail Group Limited reserve all their respective copyright, database rights, trademarks and other intellectual property rights.</p>
+    <p>Ordnance Survey and Royal Mail Group Limited permit the use of ‘address data’ solely for specific purposes related to the energy performance of buildings which are as follows:</p>
+    <ol>
+      <li>The effective management of properties in the private or public sector with a view to promoting energy efficiency (through consideration of factors such as patterns of use, maintenance, repairs, improvements and upgrades of building structure or energy using systems).</li>
+      <li>Research to provide data, analysis and statistics intended to improve the understanding of energy efficiency of buildings or to facilitate innovation and improvement in use, design, materials and equipment to this end.</li>
+      <li>Research into the effectiveness or impact of energy efficiency improvements including those delivered through Government or other energy improvement programmes.</li>
+      <li>Promoting and marketing energy efficiency improvements that may be made through a government energy efficiency programme or initiative.</li>
+      <li>Promotion and better understanding of the current energy efficiency of buildings and potential improvement in the building sale or rental markets and/or by building occupiers or users.</li>
+      <li>To enable enforcement authorities to carry out enforcement duties as required by the Energy Performance of Buildings Regulations (England and Wales) 2012 (SI 2012/3118).</li>
+      <li>By local authorities in the exercise of their duties under section 91 of the Building Act 1984, or an approved inspector for the purposes of the inspector’s functions under Part 2 of the Building Act 1984.</li>
+      <li>For the prevention or detection of crime, the apprehension or prosecution of alleged offenders, any proceedings in a court or tribunal or complying with an order or a court or a tribunal.</li>
+    </ol>
+    <p>In addition to the purposes set out above there are certain exceptions to copyright which permit you to use copyrighted material for specific and limited purposes. These include non-commercial research and private study, subject to compliance with certain conditions.</p>
+    <p>Where you publish or otherwise share address data with any other person for any of the purposes permitted under this copyright and database right notice, you must include a copy of this copyright and database right notice with the data. Any use of address data which is not specified in this notice or covered by one of the copyright exceptions requires an appropriate licence from Ordnance Survey. You can contact Ordnance Survey at PricingLicensing@os.uk and/or Royal Mail Group Limited (address.management@royalmail.com).</p>
+    <p>By using address data on this website, you will be taken to agree to the terms set out in this copyright and database right notice. Failure to comply with this copyright and database right notice may lead to Ordnance Survey and/or Royal Mail Group Limited taking legal action against you.</p>
+    <p><a href="https://get-energy-performance-data.communities.gov.uk/guidance/licensing-restrictions" target="_blank" rel="noopener">The notice on GOV.UK’s energy certificate service</a>.</p>
+    <p>Everything else on the certificate is used under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>.</p>
+  </details>
+</template>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <div class="footer__meta">© <span data-year></span> Tim Maxwell</div>
+    <div class="footer__socials">
+      <a href="https://www.linkedin.com/in/timconstablemaxwell/" aria-label="LinkedIn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 2h-17A1.5 1.5 0 002 3.5v17A1.5 1.5 0 003.5 22h17a1.5 1.5 0 001.5-1.5v-17A1.5 1.5 0 0020.5 2zM8 19H5v-9h3zM6.5 8.25A1.75 1.75 0 118.3 6.5a1.78 1.78 0 01-1.8 1.75zM19 19h-3v-4.74c0-1.42-.6-1.93-1.38-1.93A1.74 1.74 0 0013 14.19a.66.66 0 000 .14V19h-3v-9h2.9v1.3a3.11 3.11 0 012.7-1.4c1.55 0 3.36.86 3.36 3.66z"/></svg>
+      </a>
+    </div>
+  </div>
+</footer>
+<script src="../../assets/main.js"></script>
+</body>
+</html>
