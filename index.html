@@ -22,6 +22,16 @@
       z-index: 0;
     }
     .hero__inner { position: relative; z-index: 2; }
+
+    /* The map, inside the homepage. It brings its own styles; these fit it to the column. */
+    .map-link { display: grid; place-items: center; height: clamp(320px, calc(100svh - 400px), 600px); border-radius: var(--radius-md); background: #1b2126; color: #f4f1ec; font-weight: 500; }
+    #uk-electricity-map-root .uem-hero { display: none; }
+    #uk-electricity-map-root .uem-stage { max-width: none; padding: 0; }
+    #uk-electricity-map-root .uem-poster { height: clamp(320px, calc(100svh - 400px), 600px); }
+    /* The column is narrower than the window, so make room for the topic panel. */
+    #uk-electricity-map-root .uem-canvas-wrap:not(:fullscreen) .uem-switch span { display: none; }
+    @media (max-width: 1080px) { #uk-electricity-map-root .has-panel :is(.uem-tourstart, .uem-tour) { display: none; } }
+    html.uem-lock .hero, html.uem-lock .section__header, html.uem-lock .lead { visibility: hidden; }
   </style>
 </head>
 <body>
@@ -58,28 +68,18 @@
   </div>
 </header>
 
-<section class="section" id="agile-compare">
+<section class="section" id="uk-electricity-map">
   <div class="container">
     <div class="section__header">
       <div>
-        <div class="eyebrow">Live tool</div>
-        <h2>Agile Compare</h2>
+        <div class="eyebrow">Interactive map</div>
+        <h2>How UK business electricity works</h2>
       </div>
-      <a href="https://agilecompare.com/" class="section__link" target="_blank" rel="noopener">Open in a new tab →</a>
+      <a href="projects/uk-electricity-map/" class="section__link">Open the full page →</a>
     </div>
-    <p class="lead" style="margin-bottom: 32px;">A web app I built to compare your Octopus Agile tariff against other market tariffs, using your own live consumption pulled from the Octopus API.</p>
-    <div style="border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-md);">
-      <iframe
-        src="https://agilecompare.com/"
-        title="Agile Compare — compare your Octopus Agile tariff against the market"
-        loading="lazy"
-        style="display: block; width: 100%; height: 720px; border: 0;"
-        allow="clipboard-write">
-      </iframe>
-    </div>
-    <p style="text-align: center; color: var(--ink-3); font-size: 0.88rem; margin-top: 16px;">
-      Not loading? <a href="https://agilecompare.com/" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: underline;">Open Agile Compare directly →</a>
-    </p>
+    <p class="lead" style="margin-bottom: 32px;">A 3D map you can explore, showing how electricity gets from an offshore wind farm to a business, and where the money on the bill ends up. I made it for anyone new to the energy industry.</p>
+    <!-- The map draws itself in here. Until it does, this is a plain link to its own page. -->
+    <div id="uk-electricity-map-root"><a class="map-link" href="projects/uk-electricity-map/">Open the map →</a></div>
   </div>
 </section>
 
@@ -108,6 +108,41 @@
 </footer>
 
 <script src="assets/main.js"></script>
+<script>
+/* Loads the map as you scroll towards it. Its file names change with every build,
+   so read them from its own page rather than copying them here. */
+(function() {
+  const root = document.getElementById('uk-electricity-map-root');
+  if (!root || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(async function(entries) {
+    if (!entries.some(e => e.isIntersecting)) return;
+    io.disconnect();
+    try {
+      const res = await fetch('projects/uk-electricity-map/');
+      if (!res.ok) return;
+      const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const mine = '/projects/uk-electricity-map/assets/';
+      const css = page.querySelector('link[rel="stylesheet"][href^="' + mine + '"]');
+      const js = page.querySelector('script[type="module"][src^="' + mine + '"]');
+      if (!css || !js) return;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.crossOrigin = '';
+      link.href = css.getAttribute('href');
+      link.onload = function() {
+        const script = document.createElement('script');
+        script.type = 'module';
+        script.crossOrigin = '';
+        script.src = js.getAttribute('src');
+        document.body.appendChild(script);
+      };
+      // Before the homepage's own styles, so those can fit the map to the column.
+      document.head.insertBefore(link, document.head.querySelector('style'));
+    } catch (e) { /* the plain link stays */ }
+  }, { rootMargin: '600px' });
+  io.observe(root);
+})();
+</script>
 <script>
 (function() {
   const canvas = document.getElementById('hero-particles');
