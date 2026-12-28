@@ -2,8 +2,8 @@
  * The sums live in usage.js, tariffs.js and grants.js. */
 import { EPC_ENDPOINT } from './config.js';
 import { house, lightStreet } from './houses.js';
-import { bedroomsFrom, estimateUsage, loadUsageTable, withBill } from './usage.js';
-import { checkRate, loadTariffs, quoteOffer, rankTariffs } from './tariffs.js';
+import { bedroomsFrom, estimateUsage, loadUsageTable, withBill, EV_MILES } from './usage.js';
+import { checkRate, loadTariffs, quoteOffer, rankTariffs, isSuited } from './tariffs.js';
 import { CHECKED, findGrants } from './grants.js';
 import { compareAgile, loadAgile } from './agile.js';
 
@@ -36,7 +36,7 @@ const HEATING_NAMES = {
 
 const fresh = () => ({
   place: null, homes: [], address: null, home: null, table: null, tariffs: null,
-  people: { adults: null, ev: false }, smart: true, bill: null,
+  people: { adults: null, ev: false, miles: EV_MILES }, smartcharge: null, solar: false, smart: true, bill: null,
   you: { tenure: null, benefits: null, lowIncome: null, pension: null },
   open: new Set(), showAll: false, editing: false, quotes: {}, quoting: null,
 });
@@ -231,6 +231,7 @@ function drawQuestions(why, known = {}) {
     choices('type', 'What kind of home is it?', Object.entries(TYPE_NAMES).map(([v, n]) => [v, n, house(v)]), { cls: 'ask--houses', value: known.type }),
     choices('beds', 'How many bedrooms?', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5 or more']], { value: bedsOf(known) }),
     choices('heating', 'How is it heated?', ['gas', 'heatpump', 'storage', 'electric', 'other', 'communal'].map(v => [v, HEATING_NAMES[v]]), { value: known.heating }),
+    choices('ev', 'Do you charge an electric car at home?', [['yes', 'Yes'], ['no', 'No']], { optional: true, value: state.people.ev ? 'yes' : null }),
     choices('age', 'When was it built?', Object.entries(AGE_NAMES), { optional: true, hint: 'Skip this one if you’re not sure.', value: known.age }),
     choices('adults', 'How many adults live there?', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5 or more']], { optional: true, value: state.people.adults }),
     '<button class="go go--wide" type="submit"><span>See my tariffs</span></button>',
@@ -260,9 +261,10 @@ $('#questions').addEventListener('submit', async e => {
   button.setAttribute('aria-disabled', 'true');
   button.firstElementChild.textContent = 'Pricing tariffs';
   state.people.adults = Number(f.get('adults')) || null;
+  if (f.has('ev')) state.people.ev = f.get('ev') === 'yes';
   const known = state.partial || {};
   const beds = Number(f.get('beds'));
-  const home = { ...known, type: f.get('type'), beds, heating: f.get('heating'), age: f.get('age') || null, fromEpc: Boolean(known.band) };
+  const home = { ...known, type: f.get('type'), beds, heating: f.get('heating'), age: f.get('age') || null, fromEpc: Boolean(known.band), was: null };
   if (bedsOf(known) && bedsOf(known) !== beds) home.area = home.rooms = null; // they know better than an old certificate
   await toResult(home, { bill: known.heating === home.heating ? state.bill : null });
   button.setAttribute('aria-disabled', 'false');
@@ -301,9 +303,9 @@ function drawResult() {
     <p class="home__edit"><button type="button" class="textlink" id="edit-home">${h.fromEpc ? 'Something changed? Edit these' : 'Edit these'}</button></p>
     <form id="home-questions">
       ${choices('adults', 'Adults at home', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5+']], { cls: 'ask--seg', value: state.people.adults })}
-      ${choices('ev', 'Electric car charged at home', [['no', 'No'], ['yes', 'Yes']], { cls: 'ask--seg', value: state.people.ev ? 'yes' : 'no' })}
       ${choices('smart', 'Smart meter, or happy to get one', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg', value: state.smart ? 'yes' : 'no' })}
     </form>`;
+  drawSetup();
   $('#grant-questions').innerHTML = [
     choices('tenure', 'Do you own or rent?', [['own', 'Own'], ['rent', 'Rent privately'], ['social', 'Social housing']], { cls: 'ask--seg', value: state.you.tenure }),
     choices('benefits', 'Does anyone at home get means-tested benefits?', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg', hint: 'Such as Universal Credit, Pension Credit or Housing Benefit.' }),
@@ -315,6 +317,59 @@ function drawResult() {
   drawQuotes();
   drawGrants();
   drawUpgrades();
+}
+
+/* ---------- What's at home: a heat pump, a car, solar ---------- */
+
+function drawSetup() {
+  const h = state.home;
+  const tick = (name, label, on) => `<label class="pick"><input type="checkbox" name="${name}"${on ? ' checked' : ''} /><span>${icon.tick}${label}</span></label>`;
+  $('#setup').innerHTML = `
+    <fieldset class="ask setup__have"><legend>Got any of these?</legend>
+      <p class="hint">${setupHint(h)}</p>
+      <div class="ask__options">${tick('heatpump', 'Heat pump', h.heating === 'heatpump')}${tick('ev', 'Electric car charged at home', state.people.ev)}${tick('solar', 'Solar panels and a battery', state.solar)}</div>
+    </fieldset>
+    <div class="setup__car" id="car"${state.people.ev ? '' : ' hidden'}>
+      ${choices('miles', 'Miles a year', [[4000, '4,000'], [7000, '7,000'], [10000, '10,000'], [15000, '15,000']], { cls: 'ask--seg', hint: 'Pick the closest. Only count what you charge at home.', value: state.people.miles })}
+      ${choices('smartcharge', 'Can your supplier control the charging?', [['yes', 'Yes'], ['maybe', 'Not sure'], ['no', 'No']], { cls: 'ask--seg', hint: 'Some of the cheapest tariffs only work with certain cars and chargers.', value: state.smartcharge == null ? 'maybe' : state.smartcharge ? 'yes' : 'no' })}
+    </div>`;
+}
+const setupHint = h => (!h.fromEpc ? 'They change which tariffs suit you.'
+  : h.was ? 'I’ve swapped the heating on your certificate for a heat pump.'
+  : h.heating === 'heatpump' ? 'Your certificate says you have a heat pump. It can’t tell me about a car.'
+  : 'Your certificate doesn’t mention a heat pump, so tick it if you’ve had one put in since.');
+
+$('#setup').addEventListener('submit', e => e.preventDefault());
+$('#setup').addEventListener('change', async e => {
+  const { name, value, checked } = e.target;
+  if (name === 'heatpump') return setHeatPump(checked);
+  if (name === 'ev') { state.people.ev = checked; $('#car').hidden = !checked; drawGrants(); }
+  if (name === 'miles') state.people.miles = Number(value);
+  if (name === 'smartcharge') state.smartcharge = value === 'maybe' ? null : value === 'yes';
+  if (name === 'solar') state.solar = checked;
+  update({ announce: true });
+});
+
+/* A new heat pump changes the heating, so an old bill no longer applies. */
+async function setHeatPump(on) {
+  const h = state.home;
+  if (!on && !h.was) { // it was a heat pump from the start, so I have to ask
+    drawQuestions('What heats it instead? Everything else is as you left it.', { ...h, heating: null });
+    return show('questions');
+  }
+  const home = { ...h, heating: on ? 'heatpump' : h.was, was: on ? h.heating : null };
+  if ([home.heating, h.heating].includes('storage')) { // storage heaters are priced on a two-rate meter
+    const next = await tariffsFor(home.heating === 'storage').catch(() => null);
+    if (state.home !== h) return; // they moved on while it loaded
+    if (next) state.tariffs = next;
+  }
+  state.home = home;
+  state.bill = null;
+  state.editing = false;
+  drawResult();
+  const { best } = rank(usage()) || {};
+  if (best) $('#live').textContent = `Updated. ${fullName(best)} looks cheapest at ${gbp(best.cost.total)} a year.`;
+  $('#setup [name="heatpump"]').focus({ preventScroll: true });
 }
 
 function homeFacts(h) {
@@ -334,7 +389,7 @@ const epcExpired = h => Boolean(h.date && plusTen(h.date) < new Date());
 function rank(use) {
   const { offers, cap } = state.tariffs;
   if (!use || !offers.length) return null;
-  return rankTariffs({ offers: [...offers, ...Object.values(state.quotes)], cap }, use, { heating: state.home.heating, ev: state.people.ev, smart: state.smart });
+  return rankTariffs({ offers: [...offers, ...Object.values(state.quotes)], cap }, use, { heating: state.home.heating, ev: state.people.ev, smart: state.smart, smartcharge: state.smartcharge });
 }
 
 function update({ announce = false } = {}) {
@@ -342,6 +397,7 @@ function update({ announce = false } = {}) {
   const ranked = rank(use);
   drawAnswer(ranked, use);
   drawUsage(use);
+  drawFit(ranked, use);
   drawList(ranked, use);
   drawAgile(ranked, use);
   drawMethod(use);
@@ -349,7 +405,7 @@ function update({ announce = false } = {}) {
   if (announce && ranked?.best) $('#live').textContent = `Updated. ${fullName(ranked.best)} looks cheapest at ${gbp(ranked.best.cost.total)} a year.`;
 }
 
-const fullName = o => (o.name.startsWith(o.supplier.split(' ')[0]) ? o.name : `${o.name} from ${o.supplier}`);
+const fullName = o => (o.name.includes(o.supplier.split(' ')[0]) ? o.name : `${o.name} from ${o.supplier}`);
 const lasts = o => (o.variable ? 'Price can change' : o.follows ? 'Moves with the price cap' : o.standard ? 'Can change every three months' : o.until ? `Fixed until ${o.until}` : o.term ? `Fixed for ${o.term} months` : 'No fixed end date');
 const exitText = (o, gas) => (o.exitFee == null ? (o.variable || o.standard ? 'Check whether there’s an exit fee' : 'Check what it costs to leave early') : o.exitFee ? `£${o.exitFee}${gas ? ' per fuel' : ''} to leave early` : 'No exit fee');
 
@@ -401,7 +457,7 @@ function checkedLine(r) {
 function why(best, r, use) {
   const out = [];
   if (best.needs.includes('ev')) out.push('You charge a car at home, so cheap night-time electricity does most of the work.');
-  else if (best.needs.includes('heatpump')) out.push('It gives you cheaper hours to run your heat pump.');
+  else if (best.needs.includes('heatpump')) out.push('It gives you cheaper hours to run your heat pump. I’ve assumed yours runs evenly all day, so you’d save more by doing most of the heating in the cheap hours.');
   else if (best.electricity.slots && state.home.heating === 'storage') out.push('Your storage heaters charge overnight, when this one is cheap. I’ve priced it on a two-rate meter, often called Economy 7.');
   else if (best.shape === 'tou') out.push('It’s cheaper at quiet times of day, and it comes out ahead even if you don’t change your habits.');
   else if (best.variable) out.push('It’s variable, so the price can change, but it’s the cheapest today.');
@@ -409,14 +465,18 @@ function why(best, r, use) {
   else if (best.follows) out.push('It stays a set amount under the price cap, so it goes up and down with it.');
   else out.push(`Your price per unit won’t change ${best.until ? `until ${best.until}` : `for ${best.term} months`}, whatever the price cap does.`);
   if (best.gasName && use.gas > 0) out.push(`This tariff only covers electricity, so I’ve put your gas on ${esc(best.gasName)}.`);
+  if (best.note && !(best.needs.includes('smartcharge') && state.smartcharge)) out.push(esc(best.note));
+  const anyCar = best.needs.includes('smartcharge') && !state.smartcharge && r.all.find(o => o.needs.includes('ev') && !o.needs.includes('smartcharge'));
+  if (anyCar) out.push(`If yours doesn’t, ${esc(fullName(anyCar))} works with any car and comes to ${gbp(anyCar.cost.total)}.`);
   const easy = r.all.find(o => o.shape === 'flat' && !o.standard);
   if (best.shape !== 'flat' && easy && easy !== best) out.push(`If you’d rather pay one price all day, ${esc(fullName(easy))} comes to ${gbp(easy.cost.total)}.`);
   const freeToLeave = r.all.find(o => o.shape === 'flat' && !o.standard && o.exitFee === 0);
   if (best.shape === 'flat' && best.exitFee !== 0 && freeToLeave) out.push(`If you want to be able to leave for nothing, ${esc(fullName(freeToLeave))} is ${gbp(freeToLeave.cost.total - best.cost.total)} more.`);
   else if (best.shape === 'flat' && r.all[0] === best) { const next = r.all.find(o => o !== best && !o.standard); if (next) out.push(`The runner-up is ${esc(fullName(next))}, at ${gbp(next.cost.total - best.cost.total)} more.`); }
   const cheaper = r.all[0];
-  if (cheaper !== best) out.push(`${esc(fullName(cheaper))} is ${gbp(best.cost.total - cheaper.cost.total)} cheaper, but its price changes through the day and it’s dear at peak times. For that little, I’d keep it simple.`);
-  if (best.note) out.push(esc(best.note));
+  if (cheaper !== best) out.push(`${esc(fullName(cheaper))} is ${gbp(best.cost.total - cheaper.cost.total)} cheaper, but ${isSuited(best) ? `it isn’t made for ${best.needs.includes('ev') ? 'an electric car' : 'a heat pump'}. They’re close enough that I’d get a quote for both.` : 'its price changes through the day and it’s dear at peak times. For that little, I’d keep it simple.'}`);
+  const have = [state.home.heating === 'heatpump' && ['heatpump', 'heat pump'], state.people.ev && ['ev', 'electric car']].filter(x => x && r.all.some(o => o.needs.includes(x[0])));
+  if (have.length && !isSuited(best)) out.push(`I priced the ${joinWords(have.map(x => x[1]))} tariffs too, and this still comes out ahead.`);
   return out.join(' ');
 }
 
@@ -468,27 +528,64 @@ function drawUsage(use) {
     <button class="textlink" type="button" id="bill-edit">${state.bill ? 'Edit' : 'Use my bill instead'}</button>${state.bill ? ' <button class="textlink" type="button" id="bill-clear">Go back to your estimate</button>' : ''}</p>`;
 }
 
+const capGap = (o, r) => {
+  const d = Math.round(r.cap.total - o.cost.total);
+  return Math.abs(d) < 1 ? 'Same as the cap' : d > 0 ? `${gbp(d)} under the cap` : `${gbp(-d)} over the cap`;
+};
+const tariffRow = (o, r, gas, tag = '') => `
+      <details class="row"${state.open.has(o.id) ? ' open' : ''} data-id="${esc(o.id)}"><summary><span class="row__name"><strong>${esc(o.name)}</strong><small>${o.quote ? 'Your quote' : esc(o.supplier)}${tag ? ` · ${tag}` : ''} · ${lasts(o)}</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>${r.cap ? capGap(o, r) : 'a year'}</small></span>${icon.down}</summary>
+        <div class="row__more">${o.electricity.slots ? dayStrip(o) : ''}${rates(o, gas)}${o.gasName && gas ? `<p class="terms">Electricity only. Gas is priced on ${esc(o.gasName)}.</p>` : ''}${o.note ? `<p class="terms">${esc(o.note)}</p>` : ''}${o.url ? outLink(o.url, `See it at ${esc(o.supplier)}`) : ''}</div></details>`;
+
+/* Tariffs made for a car, a heat pump or solar whose prices I can't read. I read
+ * each supplier's page on 28 December 2026. ScottishPower's came from a search,
+ * as its site turns scripts away. No prices here, because they'd go stale. */
+const UNPRICED = [
+  { for: 'ev', name: 'British Gas EV Power', what: 'Cheap from midnight to 5am, with any car', url: 'https://www.britishgas.co.uk/energy/ev-tariff.html' },
+  { for: 'ev', name: 'OVO Charge Anytime', what: 'An add-on that makes your car’s smart charging cheaper, day or night', url: 'https://www.ovoenergy.com/electric-cars/charge-anytime' },
+  { for: 'ev', name: 'ScottishPower EV Saver', what: 'Cheap from midnight to 5am', url: 'https://www.scottishpower.co.uk/electric-vehicle/tou-tariff' },
+  { for: 'heatpump', name: 'British Gas Heat Power', what: 'Half price from midnight to 7am and 1pm to 4pm', url: 'https://www.britishgas.co.uk/energy/heat-pump-tariff.html' },
+  { for: 'heatpump', name: 'ScottishPower Heat Pump Saver', what: 'Cheap from 11am to 4pm', url: 'https://www.scottishpower.co.uk/heat-pump-tariff' },
+  { for: 'solar', name: 'E.ON Next Optimise', what: 'Prices change every half hour, and its app runs your battery around them', url: 'https://www.eonnext.com/tariffs/next-optimise' },
+  { for: 'solar', name: 'Octopus Flux', what: 'Cheap from 2am to 5am, and pays you most for what you send back from 4pm to 7pm', url: 'https://octopus.energy/smart/flux/' },
+];
+const unpricedRows = kinds => `<ul class="unpriced">${UNPRICED.filter(u => kinds.includes(u.for)).map(u => `<li><span class="row__name"><strong>${u.name}</strong><small>${u.what}</small></span>${outLink(u.url, `See it<span class="sr">: ${u.name}</span>`)}</li>`).join('')}</ul>`;
+
+function drawFit(r, use) {
+  const el = $('#fit');
+  const heatpump = state.home.heating === 'heatpump', { ev } = state.people;
+  const kinds = [heatpump && 'heatpump', ev && 'ev'].filter(Boolean);
+  el.hidden = !r?.best || !(kinds.length || state.solar);
+  if (el.hidden) { el.innerHTML = ''; return; }
+  const names = joinWords([heatpump && 'heat pump', ev && 'electric car'].filter(Boolean));
+  if (!state.smart) {
+    el.innerHTML = `<h2 id="fit-h">Made for your ${names || 'solar panels'}</h2><p>These all need a smart meter. If you’d have one, change your answer under “Your home” and I’ll show them.</p>`;
+    return;
+  }
+  const rows = r.all.filter(o => o !== r.best && isSuited(o));
+  const tag = o => (kinds.length < 2 ? '' : o.needs.includes('ev') ? 'For electric cars' : 'For heat pumps');
+  const car = kinds.length ? `<h2 id="fit-h">Made for your ${names}</h2>
+    ${rows.length ? `<div class="rows">${rows.map(o => tariffRow(o, r, use.gas > 0, tag(o))).join('')}</div>` : ''}
+    <h3>Worth a quote too</h3><p>I can’t read these prices, so they’re not in my sums.</p>${unpricedRows(kinds)}` : '';
+  const sun = state.solar ? `<div class="fit__solar"><${kinds.length ? 'h3' : 'h2 id="fit-h"'}>With solar panels and a battery</${kinds.length ? 'h3' : 'h2'}>
+    <p>My sums assume you buy everything from the grid, so your real bill should be lower. How much lower depends on your roof and your battery, and I can’t work that out here. These two are built for it.</p>${unpricedRows(['solar'])}</div>` : '';
+  el.innerHTML = car + sun;
+}
+
 const VISIBLE = 5;
 function drawList(r, use) {
   if (!r?.best) { $('#list').innerHTML = ''; return; }
   const gas = use.gas > 0;
-  const others = r.all.filter(o => o !== r.best);
+  const others = r.all.filter(o => o !== r.best && !isSuited(o));
   const benchmark = state.tariffs.cap;
   const rows = others.filter(o => !o.standard);
   const capRow = r.cap && { cap: true, cost: r.cap };
   if (capRow && !r.best.standard) { const at = rows.findIndex(o => o.cost.total > r.cap.total); rows.splice(at < 0 ? rows.length : at, 0, capRow); }
   const visible = state.showAll ? rows : rows.slice(0, VISIBLE);
   if (!state.showAll && capRow && rows.includes(capRow) && !visible.includes(capRow)) visible[visible.length - 1] = capRow;
-  const diff = o => {
-    const d = Math.round(r.cap.total - o.cost.total);
-    return Math.abs(d) < 1 ? 'Same as the cap' : d > 0 ? `${gbp(d)} under the cap` : `${gbp(-d)} over the cap`;
-  };
   $('#list').innerHTML = `
     <h2 id="list-h">Other tariffs</h2>
     <div class="rows">${visible.map(o => (o.cap ? `
-      <div class="row row--cap"><span class="row__name"><strong>Price cap</strong><small>What you’ll pay if you’ve never switched, or a fix has run out</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>a year</small></span></div>` : `
-      <details class="row"${state.open.has(o.id) ? ' open' : ''} data-id="${esc(o.id)}"><summary><span class="row__name"><strong>${esc(o.name)}</strong><small>${o.quote ? 'Your quote' : esc(o.supplier)} · ${lasts(o)}</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>${r.cap ? diff(o) : 'a year'}</small></span>${icon.down}</summary>
-        <div class="row__more">${o.electricity.slots ? dayStrip(o) : ''}${rates(o, gas)}${o.gasName && gas ? `<p class="terms">Electricity only. Gas is priced on ${esc(o.gasName)}.</p>` : ''}${o.note ? `<p class="terms">${esc(o.note)}</p>` : ''}${o.url ? outLink(o.url, `See it at ${esc(o.supplier)}`) : ''}</div></details>`)).join('')}</div>
+      <div class="row row--cap"><span class="row__name"><strong>Price cap</strong><small>What you’ll pay if you’ve never switched, or a fix has run out</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>a year</small></span></div>` : tariffRow(o, r, gas))).join('')}</div>
     ${rows.length > visible.length ? `<button class="more" type="button" id="show-all">Show all ${rows.filter(o => !o.cap).length}</button>` : ''}
     <p class="aside">${missingText()}Octopus Agile and Tracker aren’t in this list because their prices keep changing. I’ve looked at <a href="#agile" data-jump>Agile over the last year</a> separately.</p>`;
 }
@@ -699,7 +796,7 @@ function drawGrants() {
 
 function drawUpgrades() {
   const h = state.home;
-  const list = h.improvements || [];
+  const list = (h.improvements || []).filter(i => h.heating !== 'heatpump' || !/heat pump/i.test(i.name));
   $('#upgrades').hidden = !list.length;
   if (!list.length) return;
   const better = h.potentialBand && h.potentialBand !== h.band;
@@ -718,8 +815,8 @@ function drawMethod(use) {
     ${use ? `<h3>Your usage</h3><p>${state.bill ? 'These are the numbers you typed in.' : use.usedEpc
       ? 'Half of this comes from the heat your certificate says the home needs, turned down because real homes use less than certificates predict. The other half is what similar homes in your region use.'
       : 'This is what similar homes in your region use, from government meter data.'} ${!state.bill && range ? `The middle half of homes like yours use ${num(range.electricity[0])} to ${num(range.electricity[1])} kWh of electricity and ${num(range.gas[0])} to ${num(range.gas[1])} kWh of gas, so yours could easily differ.` : ''}</p>
-      ${state.people.ev ? '<p>For the car I’ve added 2,000 kWh a year, which is about 7,000 miles. I’ve assumed at least 90% of that is charged in the cheap hours.</p>' : ''}
-      ${h.heating === 'heatpump' ? '<p>I’ve assumed your heat pump gives 2.8 units of heat for each unit of electricity.</p>' : ''}
+      ${state.people.ev ? `<p>For the car I’ve added ${num(use.parts.ev)} kWh a year${state.bill ? '' : `, which is about ${num(state.people.miles)} miles`}. I’ve assumed at least 90% of that is charged in the cheap hours.</p>` : ''}
+      ${h.heating === 'heatpump' ? '<p>I’ve assumed your heat pump gives 2.8 units of heat for each unit of electricity, and runs evenly through the day.</p>' : ''}
       ${h.heating === 'other' ? '<p>Oil, LPG and solid fuel aren’t included. This is only your electricity.</p>' : ''}
       ${h.heating === 'communal' ? '<p>Shared heating is usually billed by your building, so this is only your electricity.</p>' : ''}` : ''}
     <h3>The prices</h3><p>These are the rates each supplier publishes for your area for ${longDate(t.at)}, about when a switch would go through. I’ve assumed they hold for a year. A variable tariff can go up or down in that time.</p>
@@ -737,11 +834,9 @@ function drawMethod(use) {
 $('#home').addEventListener('change', e => {
   const { name, value } = e.target;
   if (name === 'adults') state.people.adults = Number(value);
-  else if (name === 'ev') state.people.ev = value === 'yes';
   else if (name === 'smart') state.smart = value === 'yes';
   else return;
   update({ announce: true });
-  if (name === 'ev') drawGrants();
 });
 $('#best').addEventListener('click', e => {
   const id = e.target.closest('button')?.id;
@@ -781,7 +876,7 @@ $('#list').addEventListener('click', e => {
   const row = document.querySelectorAll('#list .row')[next - 1];
   (row?.querySelector('summary') || row)?.focus?.();
 });
-for (const part of ['#list', '#agile']) {
+for (const part of ['#fit', '#list', '#agile']) {
   $(part).addEventListener('toggle', e => {
     const { id } = e.target.dataset;
     if (id) state.open[e.target.open ? 'add' : 'delete'](id);

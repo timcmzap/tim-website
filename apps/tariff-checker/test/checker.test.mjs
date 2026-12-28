@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { handleEpc, latestPerHome, readCertificate, readHeating, tidyAddress, tidyCost } from '../server/epc.mjs';
 import { adultFactor, bedroomsFrom, estimateUsage, lookUp, withBill } from '../../../projects/tariff-checker/js/usage.js';
 import { getPatiently, readRates, realSuppliers, toOffers } from '../server/official.mjs';
-import { averageRates, checkRate, cleanName, costOf, DAY_SHAPE, directDebit, nightSlots, pairGas, pickProducts, quoteOffer, rankTariffs, readOfficial, SUPPLIERS, toSlots } from '../../../projects/tariff-checker/js/tariffs.js';
+import { averageRates, checkRate, cleanName, costOf, DAY_SHAPE, directDebit, followStandard, isSuited, nightSlots, pairGas, pickProducts, quoteOffer, rankTariffs, readOfficial, SUPPLIERS, toSlots } from '../../../projects/tariff-checker/js/tariffs.js';
 import { findGrants } from '../../../projects/tariff-checker/js/grants.js';
 import { compareAgile, HEAT_SHARE, lastTwelve, readMonth } from '../../../projects/tariff-checker/js/agile.js';
 
@@ -432,4 +432,46 @@ test('Agile against today’s tariff, month by month', () => {
   // Electric heating lands in winter, so a dear November costs a heated home more than an even spread would.
   const heated = compareAgile(agile, { parts: { base: 0, heat: 3000, ev: 0 } }, offer);
   near(heated.months[11].agile, (3000 * HEAT_SHARE[10] * 40 + 40 * 30) / 100);
+});
+
+/* ---------- Heat pumps and electric cars ---------- */
+
+test('the car and heat pump tariffs a new customer can get are all picked up', () => {
+  const live = (code, display_name) => ({ code, display_name, available_from: '2026-10-01T00:00:00Z', available_to: null });
+  const codes = (id, list) => pickProducts(list, SUPPLIERS.find(s => s.id === id).families, new Date('2026-12-28')).map(x => x.product.code).sort();
+  assert.deepEqual(codes('octopus', [
+    live('IOG-SMB-VAR-26-11-04', 'Intelligent Octopus Go'), live('IOG-SMB-VAR-26-10-29', 'Intelligent Octopus Go Max'),
+    live('IOG-SMB-FIX-12M-26-12-12', 'Intelligent Octopus Go 12M Fixed'), live('IOG-SMB-FIX-OEV-12M-26-12-12', 'Intelligent Octopus Go 12M Fixed - EV Saver'),
+  ]), ['IOG-SMB-FIX-12M-26-12-12', 'IOG-SMB-VAR-26-10-29', 'IOG-SMB-VAR-26-11-04']);
+  // The other EDF one is only for people buying a heat pump from Ideal.
+  assert.deepEqual(codes('edf', [live('EDF_HEAT_PUMP_TRACKER_36M_HH', 'Heat Pump Tracker 36m'), live('EDF_HEAT_PUMP_AND_SAVE_TRACKER_HH', 'Heat Pump & Save Tracker')]), ['EDF_HEAT_PUMP_TRACKER_36M_HH']);
+});
+
+test('EDF’s heat pump tariff uses the standard price it follows, not today’s', () => {
+  const slots = Array.from({ length: 48 }, (_, i) => ((i >= 8 && i < 14) || (i >= 26 && i < 32) ? 16.6 : 26.6));
+  const pump = () => ({ id: 'pump', tracks: 'std', electricity: { standing: 42.9, slots } });
+  const [, moved] = followStandard([{ id: 'std', electricity: { rate: 33, standing: 50 } }, pump()]);
+  near(Math.max(...moved.electricity.slots), 33);
+  near(moved.electricity.slots[8], 23);
+  near(moved.electricity.slots[14], 33);
+  assert.equal(moved.electricity.standing, 42.9);
+  assert.deepEqual(followStandard([pump()]), []); // nothing to follow, so it can't be priced
+});
+
+test('tariffs that control the car are left out if the car can’t do it', () => {
+  const usage = { gas: 0, parts: { base: 2700, heat: 0, ev: 2000 } };
+  const night = (id, low, needs) => flat(id, 0, { needs: ['ev', 'smart', ...needs], shape: 'ev', electricity: { standing: 50, slots: nightSlots(30, low, ['23:30', '05:30']) } });
+  const market = { offers: [flat('fix', 25), night('smart', 6, ['smartcharge']), night('any', 9, [])], cap: null };
+  const best = more => rankTariffs(market, usage, { heating: 'gas', ev: true, smart: true, ...more }).best.id;
+  assert.equal(best({}), 'smart');
+  assert.equal(best({ smartcharge: null }), 'smart');
+  assert.equal(best({ smartcharge: false }), 'any');
+  assert.ok(rankTariffs(market, usage, { heating: 'gas', ev: false, smart: true }).all.every(o => !isSuited(o)));
+});
+
+test('more miles means more charging', () => {
+  const at = people => estimateUsage(table, { type: 'Detached', beds: 4, heating: 'gas' }, people).parts.ev;
+  near(at({ ev: true }), 2000);
+  near(at({ ev: true, miles: 14000 }), 4000);
+  assert.equal(at({ ev: false, miles: 14000 }), 0);
 });

@@ -28,7 +28,8 @@ const ADULTS = {
 
 export const BOILER = 0.85; // heat out for gas in
 export const HEAT_PUMP = 2.8; // heat out for electricity in, typical UK air source
-export const EV_KWH = 2000; // 7,000 miles a year at 3.5 miles per kWh
+export const EV_MILES = 7000; // a year, unless they say otherwise
+export const MILES_PER_KWH = 3.5; // what Octopus assumes too
 
 export function adultFactor(fuel, adults) {
   if (!adults) return 1;
@@ -56,7 +57,7 @@ export function lookUp(table, { type, age, beds }) {
 const round = n => Math.round(n / 10) * 10;
 
 /* home: { type, age, beds|rooms|area, heating, heatDemand, band }
- * people: { adults, ev }
+ * people: { adults, ev, miles }
  * Returns kWh a year, split by what it is for so tariffs can price each part. */
 export function estimateUsage(table, home, people = {}) {
   const beds = home.beds || bedroomsFrom(home.rooms, home.area);
@@ -84,7 +85,7 @@ export function estimateUsage(table, home, people = {}) {
     const similar = Math.max((eStorage || 0) - eMid, similarHeat * 0.4);
     heat = (epcHeat ? (epcHeat + similar) / 2 : similar) * gasPeople;
   }
-  const ev = people.ev ? EV_KWH : 0;
+  const ev = people.ev ? (people.miles || EV_MILES) / MILES_PER_KWH : 0;
 
   return {
     electricity: round(base + heat + ev),

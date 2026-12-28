@@ -22,7 +22,9 @@ const MONTHS = { jan: 'January', feb: 'February', mar: 'March', apr: 'April', ma
  * also carry test products, staff deals and offers for existing customers.
  *   shape: flat (one price all day), tou (changes through the day), ev (cheap
  *          whenever the car smart-charges, plus a cheap night rate)
- *   needs: what a home must have to get it
+ *   needs: what a home must have to get it. smartcharge means a car or charger the
+ *          supplier can connect to and control
+ *   tracks: the standard tariff its price moves with (see followStandard)
  *   not:   a kind of heating the supplier rules out. E.ON Next warns that its
  *          smart tariffs can cut the power to storage heaters
  *   note:  a catch worth saying on the page */
@@ -38,8 +40,9 @@ export const SUPPLIERS = [
       { match: /^OE-FIX-24M-/, shape: 'flat' },
       { match: /^VAR-\d/, shape: 'flat', standard: true },
       { match: /^GO-FIX-12M-/, shape: 'tou', needs: ['ev', 'smart'], url: 'https://octopus.energy/smart/go/' },
-      { match: /^IOG-\w+-VAR-/, only: p => p.display_name === 'Intelligent Octopus Go', shape: 'ev', needs: ['ev', 'smart'], night: ['23:30', '05:30'], note: 'Only works with some cars and chargers. Octopus checks yours when you sign up.', url: 'https://octopus.energy/smart/intelligent-octopus-go/' },
-      { match: /^IOG-\w+-FIX-12M-/, only: p => p.display_name === 'Intelligent Octopus Go 12M Fixed', shape: 'ev', needs: ['ev', 'smart'], night: ['23:30', '05:30'], note: 'Only works with some cars and chargers. Octopus checks yours when you sign up.', url: 'https://octopus.energy/smart/intelligent-octopus-go/' },
+      { match: /^IOG-\w+-VAR-/, only: p => p.display_name === 'Intelligent Octopus Go', shape: 'ev', needs: ['ev', 'smart', 'smartcharge'], night: ['23:30', '05:30'], note: 'It only works with some cars and chargers. Octopus checks yours when you sign up.', url: 'https://octopus.energy/smart/intelligent-octopus-go/' },
+      { match: /^IOG-\w+-VAR-/, only: p => p.display_name === 'Intelligent Octopus Go Max', shape: 'ev', needs: ['ev', 'smart', 'smartcharge'], night: ['23:30', '05:30'], note: 'It only works with some cars and chargers. Octopus checks yours when you sign up.', url: 'https://octopus.energy/smart/intelligent-octopus-go/' },
+      { match: /^IOG-\w+-FIX-12M-/, only: p => p.display_name === 'Intelligent Octopus Go 12M Fixed', shape: 'ev', needs: ['ev', 'smart', 'smartcharge'], night: ['23:30', '05:30'], note: 'It only works with some cars and chargers. Octopus checks yours when you sign up.', url: 'https://octopus.energy/smart/intelligent-octopus-go/' },
       { match: /^COSY-FIX-12M-/, shape: 'tou', needs: ['heatpump', 'smart'], url: 'https://octopus.energy/smart/cosy-octopus/' },
     ],
   },
@@ -54,7 +57,7 @@ export const SUPPLIERS = [
       { match: /^NEXT_PLEDGE_TRACKER_12M_V/, shape: 'flat', follows: true },
       { match: /^NEXT_FLEX$/, shape: 'flat', standard: true, benchmark: true },
       { match: /^NEXT_SMART_SAVER_FIXED_12M_V/, gas: /^NEXT_SMART_SAVER_FIXED_12M_GAS_V/, shape: 'tou', needs: ['smart'], not: ['storage'] },
-      { match: /^NEXT_DRIVE_SMART_V/, gas: /^NEXT_DRIVE_SMART_GAS_V/, shape: 'tou', needs: ['ev', 'smart'], not: ['storage'], note: 'Check your car or charger is on E.ON Next’s list before you switch.' },
+      { match: /^NEXT_DRIVE_SMART_V/, gas: /^NEXT_DRIVE_SMART_GAS_V/, shape: 'tou', needs: ['ev', 'smart', 'smartcharge'], not: ['storage'], note: 'Check your car or charger is on E.ON Next’s list before you switch.' },
       { match: /^NEXT_DRIVE_FIXED_V/, gas: /^NEXT_DRIVE_FIXED_GAS_V/, shape: 'tou', needs: ['ev', 'smart'], not: ['storage'] },
       { match: /^NEXT_PUMPED_FIXED_12M_V/, gas: /^NEXT_PUMPED_FIXED_12M_GAS_V/, shape: 'tou', needs: ['heatpump', 'smart'], url: 'https://www.eonnext.com/tariffs/next-pumped' },
     ],
@@ -70,6 +73,7 @@ export const SUPPLIERS = [
       { match: /^EDF_SIMPLY_TRACKER_\w+?\d{4}(_V\d+)?$/, shape: 'flat', follows: true },
       { match: /^EDF_STANDARD_VARIABLE$/, shape: 'flat', standard: true, benchmark: true },
       { match: /^EDF_EV_FIX_GOELEC_\d+M_V\d+_HH$/, shape: 'tou', needs: ['ev', 'smart'], url: 'https://www.edfenergy.com/electric-cars/ev-tariffs' },
+      { match: /^EDF_HEAT_PUMP_TRACKER_36M_HH$/, shape: 'tou', needs: ['heatpump', 'smart'], follows: true, tracks: 'EDF_STANDARD_VARIABLE', note: 'If you’re new to EDF, you join on their variable tariff first and then move to this one.', url: 'https://www.edfenergy.com/heating/electric/air-source-heat-pump/tariffs/heat-pump-tracker' },
     ],
   },
 ];
@@ -202,6 +206,7 @@ async function readOffer(supplier, { family, product, gasProduct }, region, at, 
     standard: Boolean(family.standard),
     benchmark: Boolean(family.benchmark),
     follows: Boolean(family.follows),
+    tracks: family.tracks || null,
     fixed: !family.standard && !family.follows && !product.is_variable,
     term: product.term || termFrom(product),
     until: untilFrom(product),
@@ -256,6 +261,21 @@ export function pairGas(offers) {
   for (const o of offers) if (!o.gas && cheapest) { o.gas = cheapest.gas; o.gasName = cheapest.name; }
 }
 
+/* EDF's heat pump tariff is its standard price with 10p off at set hours. The
+ * feed only gives those hours at today's price, so around a price cap change it
+ * would look too cheap. Keep the hours and the discount, and put them on the
+ * standard price everything else is compared at. */
+export function followStandard(offers) {
+  return offers.filter(o => {
+    if (!o.tracks) return true;
+    const rate = offers.find(s => s.id === o.tracks)?.electricity.rate;
+    if (rate == null) return false;
+    const full = Math.max(...o.electricity.slots);
+    o.electricity = { ...o.electricity, slots: o.electricity.slots.map(p => rate - (full - p)) };
+    return true;
+  });
+}
+
 /* Prices copied from the official supplier feed by tools/fetch-official-tariffs.mjs.
  * Anything over three days old is dropped, so a stalled copy can't mislead. */
 export function readOfficial(file, vat, now = new Date()) {
@@ -304,7 +324,7 @@ export async function loadTariffs(region, { twoRate = false, now = new Date() } 
     try {
       const picked = pickProducts(await listProducts(s.api), s.families, now);
       const read = await Promise.allSettled(picked.map(p => readOffer(s, p, region, at.toISOString(), { twoRate })));
-      const offers = read.filter(r => r.status === 'fulfilled' && r.value).map(r => r.value);
+      const offers = followStandard(read.filter(r => r.status === 'fulfilled' && r.value).map(r => r.value));
       if (!offers.length) throw new Error('nothing readable');
       pairGas(offers);
       return offers;
@@ -360,9 +380,13 @@ export function costOf(offer, usage, { storage = false } = {}) {
  * much before it is put ahead of one that asks nothing of you. */
 const WORTH_THE_BOTHER = 60;
 
-export function rankTariffs({ offers, cap }, usage, { heating, ev, smart }) {
+/* Made for a home with an electric car or a heat pump. */
+export const isSuited = o => o.needs.includes('ev') || o.needs.includes('heatpump');
+
+/* smartcharge: false if the supplier can't control the car or its charger. */
+export function rankTariffs({ offers, cap }, usage, { heating, ev, smart, smartcharge }) {
   const opts = { storage: heating === 'storage' };
-  const has = { ev: Boolean(ev), heatpump: heating === 'heatpump', smart: smart !== false };
+  const has = { ev: Boolean(ev), heatpump: heating === 'heatpump', smart: smart !== false, smartcharge: Boolean(ev) && smartcharge !== false };
   const priced = offers
     .filter(o => o.needs.every(n => has[n]) && !o.not.includes(heating))
     .filter(o => !(usage.gas > 0) || o.gas)
@@ -370,8 +394,7 @@ export function rankTariffs({ offers, cap }, usage, { heating, ev, smart }) {
     .sort((a, b) => a.cost.total - b.cost.total);
   const capCost = cap ? costOf(cap, usage, opts) : null;
 
-  const suited = o => o.needs.includes('ev') || o.needs.includes('heatpump');
-  const demanding = o => o.shape !== 'flat' && !suited(o);
+  const demanding = o => o.shape !== 'flat' && !isSuited(o);
   let best = priced[0] || null;
   if (best && demanding(best)) {
     const easy = priced.find(o => !demanding(o));
