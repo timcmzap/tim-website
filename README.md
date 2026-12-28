@@ -59,7 +59,7 @@ The post is live — visit `/blog/post.html?slug=your-slug`.
 
 ## Theme
 
-- Accent: orange (`--accent` in `styles.css`) — tweak the hex to taste.
+- Black and white, plus pine green. In `styles.css`, `--accent` colours links, buttons and small labels, and `--pine` fills the footer. Dark mode has its own lighter `--accent`.
 - Fonts: Funnel Display (big headings and the logo) and Funnel Sans (everything else), both from Google Fonts.
 - Dark mode toggles via the moon icon in the nav; preference is remembered in `localStorage`.
 
