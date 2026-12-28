@@ -27,8 +27,8 @@
 .uem-canvas, .uem-canvas > div { position: absolute; inset: 0; }
 .uem-canvas canvas { display: block; touch-action: none; }
 
-/* Interface over the picture: one solid dark surface in both themes, so it
-   reads the same over bright cloud and over dusk. */
+/* Interface over the picture: the same dark colours in both themes, so it
+   reads the same over bright cloud and over dusk. See Glass, below. */
 .uem-canvas-wrap { --p: #15181b; --p2: #20252a; --pi: #f4f1ec; --pi2: #c3c6c8; --pl: rgba(255, 255, 255, 0.13); }
 
 .uem-poster__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -179,6 +179,30 @@
 
 .uem-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* ---------- Glass ----------
+   Controls over the picture are tinted glass. The blur also darkens what is
+   behind it, so white text holds its contrast over bright cloud. */
+.uem-switch, .uem-lens, .uem-tour, .uem-tools__row, .uem-key, .uem-list, .uem-close, .uem-pin {
+  --glass: rgba(21, 24, 27, 0.5);
+  background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.5) brightness(0.68); backdrop-filter: blur(14px) saturate(1.5) brightness(0.68);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 20px -10px rgba(0, 0, 0, 0.45);
+}
+.uem-switch, .uem-lens, .uem-tour, .uem-tools__row, .uem-key { color: #e6e8e8; }
+.uem-switch button, .uem-lens button, .uem-tools__row button, .uem-key p, .uem-key__title span, .uem-tour { color: #e6e8e8; }
+.uem-switch button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.84); color: #15181b; }
+.uem-lens button[aria-pressed='true'], .uem-tools__row button:hover, .uem-tools__row button[aria-expanded='true'], .uem-list button:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+/* A long list is for reading, so its glass is thicker. */
+.uem-list { --glass: rgba(21, 24, 27, 0.72); }
+/* On a phone the list covers the other controls, so they step out of the way. */
+.is-phone:has(.uem-list) :is(.uem-top, .uem-key, .uem-pin) { visibility: hidden !important; }
+.uem-list h4 { color: #dcdfe0; }
+.uem-pin { --glass: rgba(21, 24, 27, 0.5); -webkit-backdrop-filter: blur(8px) saturate(1.4) brightness(0.68); backdrop-filter: blur(8px) saturate(1.4) brightness(0.68); }
+.uem-pin small { color: #e6e8e8; }
+.uem-pin:hover { --glass: rgba(21, 24, 27, 0.62); background: var(--glass); }
+.uem-pin.is-active { background: rgba(255, 255, 255, 0.82); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.uem-pin.is-active small { color: #33383c; }
+@media (prefers-reduced-transparency: reduce) { .uem-switch, .uem-lens, .uem-tour, .uem-tools__row, .uem-key, .uem-list, .uem-close, .uem-pin { background: var(--p); -webkit-backdrop-filter: none; backdrop-filter: none; } .uem-pin.is-active { background: var(--pi); } }
+
 /* ---------- Smaller screens ---------- */
 @media (max-width: 1180px) {
   .uem-tools__row span { display: none; }
@@ -216,7 +240,7 @@ html.uem-lock .nav, html.uem-lock .footer, html.uem-lock .uem-hero, html.uem-loc
 .is-phone.is-away { visibility: hidden; pointer-events: none; }
 .is-phone.is-away * { visibility: hidden !important; }
 .is-phone button { touch-action: manipulation; }
-.uem-close { position: absolute; top: 10px; right: 10px; z-index: 30; display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 12px; background: var(--p); color: var(--pi); cursor: pointer; }
+.uem-close { position: absolute; top: 10px; right: 10px; z-index: 30; display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 12px; color: var(--pi); cursor: pointer; }
 .is-phone .uem-top { left: 10px; right: 66px; top: 10px; flex-direction: column; align-items: flex-start; gap: 8px; }
 .is-phone .uem-switch button { justify-content: center; min-height: 38px; padding: 8px 14px; }
 .is-phone .uem-switch span { display: none; }
