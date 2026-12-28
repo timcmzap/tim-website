@@ -179,6 +179,7 @@ export function readCertificate(raw) {
     heatingText: heatingText[0] || null,
     heatDemand: space != null && water != null ? Math.round(space + water) : null,
     smartMeter: smart === 'true' || smart === 'y' ? true : null,
+    parts: readParts(raw),
     improvements: list(raw.suggested_improvements).map(readImprovement)
       .filter((x, i, all) => x && all.findIndex(y => y?.name === x.name) === i).slice(0, 8),
   };
@@ -227,7 +228,44 @@ function readImprovement(i) {
   const code = number(i.improvement_details?.improvement_number);
   const name = IMPROVEMENTS[code] || text(i.improvement_summary);
   if (!name) return null;
-  return { code, name: PLAIN[name.replace('?', ' ')] || name, cost: tidyCost(i.indicative_cost) };
+  const saving = number(i.typical_saving);
+  return {
+    code,
+    name: PLAIN[name.replace('?', ' ')] || name,
+    cost: tidyCost(i.indicative_cost),
+    saving: saving > 0 ? Math.round(saving) : null, // pounds a year, at the prices of the day
+    after: number(i.energy_performance_rating), // the home's score once this and everything above it is done
+  };
+}
+
+/* What the home is made of, and how the assessor rated it: 1 is very poor, 5 is
+ * very good, null is not rated. A home with an extension lists its walls and
+ * roofs more than once, main part first, so the first is the one we show. */
+const PARTS = [
+  ['roof', 'roofs'], ['walls', 'walls'], ['windows', 'window', 'windows'], ['floor', 'floors'],
+  ['heating', 'main_heating'], ['water', 'hot_water'], ['lighting', 'lighting'],
+];
+function readParts(raw) {
+  return PARTS.map(([part, ...keys]) => {
+    const found = keys.flatMap(k => list(raw[k])).find(x => tidyPart(text(x?.description)));
+    if (!found) return null;
+    const rating = number(found.energy_efficiency_rating);
+    return { part, what: tidyPart(text(found.description)), rating: rating >= 1 && rating <= 5 ? rating : null };
+  }).filter(Boolean);
+}
+
+/* "Solid brick, as built, no insulation (assumed)" -> "Solid brick, no insulation" */
+export function tidyPart(description) {
+  const clean = description.replace(/\s+/g, ' ').trim();
+  if (!clean || /^sap\d*:|^n\/?a$/i.test(clean)) return null;
+  if (/(dwelling|premises|property)\)? above/i.test(clean)) return 'Another home above';
+  if (/(dwelling|premises|property)\)? below/i.test(clean)) return 'Another home below';
+  const u = clean.match(/thermal transmittance\D*([\d.]+)/i);
+  if (u) return `Insulated to ${Number(u[1])} W/m²K`; // new homes get a number instead of a description
+  const bulbs = clean.match(/^low energy lighting in (all|\d+%)/i);
+  if (bulbs) return bulbs[1] === 'all' ? 'All low energy bulbs' : `${bulbs[1]} low energy bulbs`;
+  const tidy = clean.replace(/\s*\((assumed|rhagdybiaeth)\)/gi, '').replace(/, as built(?=,|$)/i, '').replace(/ ?(\d+)\+? ?mm/g, ' $1 mm').trim();
+  return tidy.charAt(0).toUpperCase() + tidy.slice(1);
 }
 
 /* Older certificates have a mangled pound sign ("?350 - ?450") or none ("14,000"). */

@@ -8,9 +8,15 @@ const FILES = {
 // Each picture comes by day and at dusk, with the lights off and on. The ones the page hides are never downloaded.
 const img = (name, when, lights) => `<img class="by-${when} ${lights}" src="img/${name}-${when}-${lights}.webp" width="480" height="360" alt="" loading="lazy" decoding="async" />`;
 
-export function house(type, lit = false) {
+export function house(type) {
   const name = FILES[type] || 'semi';
-  return `<span class="house">${(lit ? ['on'] : ['off', 'on']).flatMap(l => [img(name, 'day', l), img(name, 'dusk', l)]).join('')}</span>`;
+  return `<span class="house">${['off', 'on'].flatMap(l => [img(name, 'day', l), img(name, 'dusk', l)]).join('')}</span>`;
+}
+
+// The one the result is built around: bigger, and always with its lights on.
+export function bigHouse(type) {
+  const name = FILES[type] || 'semi';
+  return `<span class="house">${['day', 'dusk'].map(when => `<img class="by-${when}" src="img/${name}-${when}-on-big.webp" width="1080" height="810" alt="" loading="lazy" decoding="async" />`).join('')}</span>`;
 }
 
 /* The street's lights come on window by window, and flicker while a postcode is being looked up. */

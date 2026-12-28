@@ -63,7 +63,9 @@ if __name__ == '__main__' and sys.argv[1] == 'page':  # python3 finish.py page <
         for when in ('day', 'dusk'):
             for li, on in (('off', 0), ('on', 1)):
                 im = develop(a, when, on, 5.8 if home else 4.7); f = f'{site}/img/{n}-{when}-{li}'
-                if n != 'street': webp(im, f + '.webp', 480)
+                if n != 'street':
+                    webp(im, f + '.webp', 480)
+                    if on: webp(im, f + '-big.webp', 1080, 80)  # the labelled house on the result
                 else: W = im.shape[1]; webp(im, f + '-2x.webp', W, 72); webp(im, f + '.webp', W // 2, 80); c = im[:, W // 2 - 910:W // 2 + 910]; webp(c, f + '-small.webp', 1820, 78)
         if n == 'street':
             f = m['frame']; X = lambda p: (p[0] - f[0]) / (f[1] - f[0]); Y = lambda p: 1 - (p[1] - f[2]) / (f[3] - f[2]); out = []

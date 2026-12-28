@@ -1,7 +1,9 @@
 /* The page: which view is showing, what we know so far, and what to draw.
  * The sums live in usage.js, tariffs.js and grants.js. */
 import { EPC_ENDPOINT } from './config.js';
-import { house, lightStreet } from './houses.js';
+import { bigHouse, house, lightStreet } from './houses.js';
+import { canPoint, drawPins, pager } from './hub.js';
+import { partOf, payback } from './savings.js';
 import { bedroomsFrom, estimateUsage, loadUsageTable, withBill, EV_MILES } from './usage.js';
 import { checkRate, loadTariffs, quoteOffer, rankTariffs, isSuited } from './tariffs.js';
 import { CHECKED, findGrants } from './grants.js';
@@ -38,7 +40,7 @@ const fresh = () => ({
   place: null, homes: [], address: null, home: null, table: null, tariffs: null,
   people: { adults: null, ev: false, miles: EV_MILES }, smartcharge: null, solar: false, smart: true, bill: null,
   you: { tenure: null, benefits: null, lowIncome: null, pension: null },
-  open: new Set(), showAll: false, editing: false, quotes: {}, quoting: null,
+  open: new Set(), showAll: false, editing: false, quotes: {}, quoting: null, asking: 0,
 });
 let state = fresh();
 
@@ -280,11 +282,14 @@ async function toResult(home, { bill = null } = {}) {
   state.showAll = false;
   state.quoting = null;
   state.open.clear();
+  document.querySelectorAll('.fold').forEach(f => { f.open = false; });
   const [table, tariffs] = await Promise.allSettled([loadUsageTable(state.place.region), tariffsFor(home.heating === 'storage')]);
   state.table = table.value || null;
   state.tariffs = tariffs.value || { offers: [], cap: null, missing: ['Octopus Energy', 'E.ON Next', 'EDF'], at: new Date() };
   drawResult();
   show('result');
+  panels.reset();
+  drawStage();
 }
 
 const usage = () => {
@@ -296,28 +301,85 @@ const usage = () => {
 function drawResult() {
   const h = state.home;
   $('#where').innerHTML = `${esc(state.address || state.place.postcode).replace(state.place.postcode, state.place.postcode.replace(' ', '&nbsp;'))} <button type="button" class="textlink" id="change">Change</button>`;
-  $('#home').innerHTML = `
-    <div class="home__top">${house(h.type, true)}</div>
-    <h2>Your home</h2>
-    ${homeFacts(h)}
-    <p class="home__edit"><button type="button" class="textlink" id="edit-home">${h.fromEpc ? 'Something changed? Edit these' : 'Edit these'}</button></p>
-    <form id="home-questions">
+  $('#stage-home').innerHTML = bigHouse(h.type);
+  $('#home-questions').innerHTML = `
       ${choices('adults', 'Adults at home', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5+']], { cls: 'ask--seg', value: state.people.adults })}
-      ${choices('smart', 'Smart meter, or happy to get one', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg', value: state.smart ? 'yes' : 'no' })}
-    </form>`;
+      ${choices('smart', 'Smart meter, or happy to get one', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg', value: state.smart ? 'yes' : 'no' })}`;
   drawSetup();
-  $('#grant-questions').innerHTML = [
-    choices('tenure', 'Do you own or rent?', [['own', 'Own'], ['rent', 'Rent privately'], ['social', 'Social housing']], { cls: 'ask--seg', value: state.you.tenure }),
-    choices('benefits', 'Does anyone at home get means-tested benefits?', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg', hint: 'Such as Universal Credit, Pension Credit or Housing Benefit.' }),
-    choices('lowIncome', 'Is your household income £36,000 a year or less?', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg' }),
-    choices('pension', 'Was anyone at home born on or before 27 June 1960?', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg' }),
-  ].join('');
   $('#result-licence').hidden = !h.fromEpc;
   update();
   drawQuotes();
+  drawQuiz();
   drawGrants();
-  drawUpgrades();
 }
+
+/* ---------- The house and its labels ---------- */
+
+const RATING = [null, 'Very poor', 'Poor', 'Average', 'Good', 'Very good'];
+const PART_NAMES = { roof: 'Roof', walls: 'Walls', windows: 'Windows', floor: 'Floor', heating: 'Heating', water: 'Hot water', lighting: 'Lighting' };
+
+/* The certificate's parts, with the heating swapped if they've changed it since. */
+function homeParts() {
+  const h = state.home;
+  return (h.parts || []).map(p => (p.part !== 'heating' || readsAs(p.what) ? p : { part: 'heating', what: HEATING_NAMES[h.heating], rating: null }));
+}
+const HEATING_WORDS = { gas: /gas/i, heatpump: /heat pump/i, storage: /storage/i, electric: /electric/i, other: /oil|lpg|coal|wood|solid|anthracite|smokeless|biomass/i, communal: /commun|district/i };
+const readsAs = what => HEATING_WORDS[state.home.heating]?.test(what) ?? true;
+
+function drawStage() {
+  const h = state.home, use = usage(), best = rank(use)?.best;
+  const pins = {
+    tariff: () => (best ? [
+      { part: 'windows', label: 'Electricity', value: `${gbp(best.cost.electricity / 12)} a month` },
+      use.gas > 0 && { part: 'heating', label: 'Gas', value: `${gbp(best.cost.gas / 12)} a month` },
+    ] : []),
+    home: () => {
+      const rated = homeParts().filter(p => canPoint(p.part) && p.rating).map(p => ({ part: p.part, label: PART_NAMES[p.part], value: RATING[p.rating], rating: p.rating, tap: true }));
+      if (rated.length) return rated;
+      const beds = bedsOf(h);
+      return [
+        h.age && { part: 'walls', label: 'Built', value: AGE_NAMES[h.age] },
+        beds && { part: 'windows', label: 'Bedrooms', value: beds >= 5 ? '5 or more' : beds },
+        { part: 'heating', label: 'Heating', value: HEATING_NAMES[h.heating] },
+      ];
+    },
+    savings: () => {
+      const by = {};
+      for (const i of upgrades()) if (i.saving && canPoint(i.part)) by[i.part] = (by[i.part] || 0) + i.saving;
+      return Object.entries(by).map(([part, sum]) => ({ part, label: PART_NAMES[part], value: `£${num(sum)} a year`, tap: true }));
+    },
+    grants: () => grants().open.filter(g => GRANT_PART[g.id]).slice(0, 3).map(g => ({ part: GRANT_PART[g.id][0], label: GRANT_PART[g.id][1], value: g.amount, tap: true })),
+  }[panels.now]().filter(Boolean);
+  const seen = new Set();
+  drawPins($('#stage'), h.type, pins.filter(p => !seen.has(p.part) && seen.add(p.part)));
+}
+const GRANT_PART = { bus: ['heating', 'Heat pump'], hes: ['heating', 'Heat pump'], 'wh-local': ['walls', 'Insulation'], nest: ['walls', 'Insulation'], whs: ['walls', 'Insulation'], whd: ['windows', 'Off your bill'] };
+
+/* Tapping a label finds its row. */
+$('#stage').addEventListener('click', e => {
+  const part = e.target.closest('button.pin')?.dataset.pin;
+  const rows = part ? [...document.querySelectorAll(`#pane-${panels.now} tr[data-part="${part}"]`)] : [];
+  if (!rows.length) return;
+  rows.forEach(r => { r.classList.remove('found'); void r.offsetWidth; r.classList.add('found'); });
+  const { top, bottom } = rows[0].getBoundingClientRect();
+  if (top < 130 || bottom > innerHeight - 20) rows[0].scrollIntoView({ block: 'center' });
+});
+
+/* ---------- Tables whose rows open ---------- */
+
+const openRow = ({ id, name, small = '', cells, more, cls = '', part = '' }) => {
+  const open = state.open.has(id);
+  return `<tr class="r ${cls}" data-row="${esc(id)}"${part ? ` data-part="${part}"` : ''}><th scope="row"><button type="button" class="r__name" aria-expanded="${open}"><span><strong>${name}</strong>${small ? `<small>${small}</small>` : ''}</span></button></th>${cells.map(c => `<td>${c}</td>`).join('')}<td class="r__chev">${icon.down}</td></tr>
+    <tr class="r__more"${open ? '' : ' hidden'}><td colspan="${cells.length + 2}">${more}</td></tr>`;
+};
+$('#strip').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-row]');
+  if (!tr) return;
+  const id = tr.dataset.row, open = !state.open.has(id);
+  state.open[open ? 'add' : 'delete'](id);
+  tr.querySelector('.r__name').setAttribute('aria-expanded', open);
+  tr.nextElementSibling.hidden = !open;
+});
 
 /* ---------- What's at home: a heat pump, a car, solar ---------- */
 
@@ -326,18 +388,16 @@ function drawSetup() {
   const tick = (name, label, on) => `<label class="pick"><input type="checkbox" name="${name}"${on ? ' checked' : ''} /><span>${icon.tick}${label}</span></label>`;
   $('#setup').innerHTML = `
     <fieldset class="ask setup__have"><legend>Got any of these?</legend>
-      <p class="hint">${setupHint(h)}</p>
-      <div class="ask__options">${tick('heatpump', 'Heat pump', h.heating === 'heatpump')}${tick('ev', 'Electric car charged at home', state.people.ev)}${tick('solar', 'Solar panels and a battery', state.solar)}</div>
+      ${setupHint(h)}
+      <div class="ask__options">${tick('heatpump', 'Heat pump', h.heating === 'heatpump')}${tick('ev', 'Electric car', state.people.ev)}${tick('solar', 'Solar and battery', state.solar)}</div>
     </fieldset>
     <div class="setup__car" id="car"${state.people.ev ? '' : ' hidden'}>
       ${choices('miles', 'Miles a year', [[4000, '4,000'], [7000, '7,000'], [10000, '10,000'], [15000, '15,000']], { cls: 'ask--seg', hint: 'Pick the closest. Only count what you charge at home.', value: state.people.miles })}
       ${choices('smartcharge', 'Can your supplier control the charging?', [['yes', 'Yes'], ['maybe', 'Not sure'], ['no', 'No']], { cls: 'ask--seg', hint: 'Some of the cheapest tariffs only work with certain cars and chargers.', value: state.smartcharge == null ? 'maybe' : state.smartcharge ? 'yes' : 'no' })}
     </div>`;
 }
-const setupHint = h => (!h.fromEpc ? 'They change which tariffs suit you.'
-  : h.was ? 'I’ve swapped the heating on your certificate for a heat pump.'
-  : h.heating === 'heatpump' ? 'Your certificate says you have a heat pump. It can’t tell me about a car.'
-  : 'Your certificate doesn’t mention a heat pump, so tick it if you’ve had one put in since.');
+const setupHint = h => (h.was ? '<p class="hint">I’ve swapped the heating on your certificate for a heat pump.</p>'
+  : h.fromEpc && h.heating === 'heatpump' ? '<p class="hint">Your certificate says you have a heat pump. It can’t tell me about a car.</p>' : '');
 
 $('#setup').addEventListener('submit', e => e.preventDefault());
 $('#setup').addEventListener('change', async e => {
@@ -372,16 +432,31 @@ async function setHeatPump(on) {
   $('#setup [name="heatpump"]').focus({ preventScroll: true });
 }
 
-function homeFacts(h) {
-  const expired = epcExpired(h);
-  const rows = [
+function drawHome(use) {
+  const h = state.home, expired = epcExpired(h), beds = bedsOf(h), parts = homeParts();
+  const facts = [
     ['Type', TYPE_NAMES[h.type]],
     h.age && ['Built', AGE_NAMES[h.age]],
-    h.area ? ['Floor area', `${num(h.area)} m²`] : h.beds && ['Bedrooms', h.beds >= 5 ? '5 or more' : h.beds],
+    h.area ? ['Floor area', `${num(h.area)} m²`] : beds && ['Bedrooms', beds >= 5 ? '5 or more' : beds],
     ['Heating', HEATING_NAMES[h.heating]],
-    h.band && ['EPC', `<span class="band band--${esc(h.band)}">${esc(h.band)}</span>${h.date ? `<span class="band__date">${expired ? 'ran out' : 'from'} ${monthYear(expired ? plusTen(h.date) : h.date)}</span>` : ''}`],
   ].filter(Boolean);
-  return `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  const scale = h.band ? `
+    <div class="scale"><h2>Energy rating</h2>
+      <ol aria-hidden="true">${[...'ABCDEFG'].map(b => `<li class="band--${b}${b === h.band ? ' is-now' : b === h.potentialBand ? ' is-next' : ''}">${b}</li>`).join('')}</ol>
+      <p><strong>${esc(h.band)} now</strong>${h.potentialBand && h.potentialBand < h.band ? `, and it could be ${esc(h.potentialBand)}` : ''}. ${h.date ? `Your certificate ${expired ? `ran out in ${monthYear(plusTen(h.date))}` : `is from ${monthYear(h.date)}`}.` : ''}</p></div>` : '';
+  const partTable = parts.length ? `
+    <table class="t t--parts"><caption class="sr">What your home is made of</caption>
+      <thead><tr><th scope="col">Part</th><th scope="col">What’s there</th><th scope="col">Rating</th></tr></thead>
+      <tbody>${parts.map(p => `<tr data-part="${p.part}"><th scope="row">${PART_NAMES[p.part]}</th><td>${esc(p.what)}</td><td>${p.rating ? `<span class="rated"><i class="rate rate--${p.rating}"></i>${RATING[p.rating]}</span>` : '<span class="none">Not rated</span>'}</td></tr>`).join('')}</tbody></table>` : '';
+  const range = use?.range;
+  const energy = range ? `
+    <table class="t t--energy"><caption>Your energy a year, in kWh</caption>
+      <thead><tr><th scope="col"><span class="sr">Fuel</span></th><th scope="col">${state.bill ? 'Your bill' : 'My estimate'}</th><th scope="col">Homes like yours</th></tr></thead>
+      <tbody><tr><th scope="row">Electricity${state.people.ev ? '<small>With your car</small>' : ''}</th><td><strong>${num(use.electricity)}</strong></td><td>${num(range.electricity[0])} to ${num(range.electricity[1])}</td></tr>
+        <tr><th scope="row">Gas</th><td><strong>${num(use.gas)}</strong></td><td>${num(range.gas[0])} to ${num(range.gas[1])}</td></tr></tbody></table>` : '';
+  $('#home').innerHTML = `${scale}${partTable}
+    <dl class="tiles">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <p class="home__edit"><button type="button" class="textlink" id="edit-home">${h.fromEpc ? 'Something changed? Edit these' : 'Edit these'}</button></p>${energy}`;
 }
 const plusTen = d => { const x = new Date(d); x.setFullYear(x.getFullYear() + 10); return x; };
 const epcExpired = h => Boolean(h.date && plusTen(h.date) < new Date());
@@ -397,9 +472,13 @@ function update({ announce = false } = {}) {
   const ranked = rank(use);
   drawAnswer(ranked, use);
   drawUsage(use);
-  drawFit(ranked, use);
   drawList(ranked, use);
+  drawWhy(ranked, use);
+  drawFit(ranked);
   drawAgile(ranked, use);
+  drawHome(use);
+  drawSavings(ranked);
+  drawStage();
   drawMethod(use);
   if (announce && !state.quoting) drawQuotes();
   if (announce && ranked?.best) $('#live').textContent = `Updated. ${fullName(ranked.best)} looks cheapest at ${gbp(ranked.best.cost.total)} a year.`;
@@ -409,41 +488,33 @@ const fullName = o => (o.name.includes(o.supplier.split(' ')[0]) ? o.name : `${o
 const lasts = o => (o.variable ? 'Price can change' : o.follows ? 'Moves with the price cap' : o.standard ? 'Can change every three months' : o.until ? `Fixed until ${o.until}` : o.term ? `Fixed for ${o.term} months` : 'No fixed end date');
 const exitText = (o, gas) => (o.exitFee == null ? (o.variable || o.standard ? 'Check whether there’s an exit fee' : 'Check what it costs to leave early') : o.exitFee ? `£${o.exitFee}${gas ? ' per fuel' : ''} to leave early` : 'No exit fee');
 
-function drawAnswer(r, use) {
+const isWorth = r => r.saving >= 20 && !r.best.standard;
+
+function drawAnswer(r) {
+  document.querySelector('.folds').hidden = $('#setup').hidden = !r?.best;
   if (!r?.best) {
     $('#answer').textContent = 'I can’t get prices right now';
     $('#best').innerHTML = `<div class="panel"><p>None of the suppliers’ price feeds are answering. It’s usually brief.</p><button class="go" type="button" id="retry"><span>Try again</span></button></div>`;
     return;
   }
   const { best, saving } = r;
-  const gas = use.gas > 0;
-  const worth = saving >= 20 && !best.standard;
+  const worth = isWorth(r);
   $('#answer').textContent = worth ? `${fullName(best)} looks best for you` : 'Nothing beats the price cap for you right now';
-  const max = Math.max(best.cost.total, r.cap?.total || 0);
-  const bar = (label, cost, cls = '') => `
-    <div class="bar ${cls}"><span class="bar__label">${label}</span><span class="bar__sum">${gbp(cost.total)}</span>
-      <span class="bar__track"><i class="elec" style="width:${(cost.electricity / max) * 100}%"></i>${gas ? `<i class="gas" style="width:${(cost.gas / max) * 100}%"></i>` : ''}</span></div>`;
   $('#best').innerHTML = `
-    <div class="panel best">
-      <div class="best__price">
-        <p class="best__month"><span>${gbp(best.cost.total / 12)}</span> a month</p>
-        <p class="best__year">${gbp(best.cost.total)} a year${worth ? `. That’s <strong>${gbp(saving)} less</strong> than the price cap.` : '.'}</p>
-      </div>
-      <div class="bars">
-        ${bar(esc(best.name), best.cost)}
-        ${r.cap ? bar('Price cap', r.cap, 'bar--cap') : ''}
-        <p class="key"><span><i class="elec"></i>Electricity ${gbp(best.cost.electricity)}</span>${gas ? `<span><i class="gas"></i>Gas ${gbp(best.cost.gas)}</span>` : ''}</p>
-      </div>
-      <div id="usage"></div>
+    <div class="best">
+      <p class="best__month"><span>${gbp(best.cost.total / 12)}</span> a month</p>
+      <p class="best__year">${gbp(best.cost.total)} a year${worth ? `. That’s <strong>${gbp(saving)} less</strong> than the price cap.` : '.'}</p>
       ${best.url ? `<div class="best__go">${outLink(best.url, `See it at ${esc(best.supplier)}`, 'go')}</div>` : ''}
-      ${checkedLine(r)}
-      <div class="best__detail">
-        <p class="why">${why(best, r, use)}</p>
-        ${best.electricity.slots ? dayStrip(best) : ''}
-        ${rates(best, gas)}
-        <p class="terms">${best.quote ? '' : 'Get a quote before you switch, as they’ll ask for your real usage. '}If you’re already on a fix, check what it costs to leave.</p>
-      </div>
+      <div id="usage"></div>
     </div>`;
+}
+
+function drawWhy(r, use) {
+  if (!r?.best) return;
+  const { best } = r;
+  $('#fold-why > summary').innerHTML = `Why ${esc(best.name)}?${icon.down}`;
+  $('#why').innerHTML = `<p>${why(best, r, use)}</p>
+    <p class="terms">${best.quote ? '' : 'Get a quote before you switch, as they’ll ask for your real usage. '}If you’re already on a fix, check what it costs to leave.</p>`;
 }
 
 /* Say which suppliers were compared, for as long as British Gas or Fuse is missing. */
@@ -451,7 +522,7 @@ function checkedLine(r) {
   const absent = toAdd().filter(s => !state.quotes[s.id]).map(s => s.short);
   if (!absent.length) return '';
   const checked = [...new Set(r.all.map(o => o.supplier.replace(/^(Octopus|Fuse) Energy$/, '$1')))];
-  return `<p class="terms checked">I compared ${esc(joinWords(checked))}. <button class="textlink" type="button" id="to-quotes">Add ${joinWords(absent)}</button></p>`;
+  return `<p class="terms">I compared ${esc(joinWords(checked))}. You can add ${joinWords(absent)} below.</p>`;
 }
 
 function why(best, r, use) {
@@ -524,17 +595,26 @@ function drawUsage(use) {
     return;
   }
   const amount = `<strong>${num(use.electricity)} kWh</strong> of electricity${gas ? ` and <strong>${num(use.gas)} kWh</strong> of gas` : ''} a year`;
-  el.innerHTML = `<p class="usage">${state.bill ? `Based on your bill: ${amount}.` : `I think you use about ${amount}.`}
+  el.innerHTML = `<p class="usage">${state.bill ? `Based on your bill: ${amount}.` : `Based on about ${amount}.`}
     <button class="textlink" type="button" id="bill-edit">${state.bill ? 'Edit' : 'Use my bill instead'}</button>${state.bill ? ' <button class="textlink" type="button" id="bill-clear">Go back to your estimate</button>' : ''}</p>`;
 }
 
-const capGap = (o, r) => {
-  const d = Math.round(r.cap.total - o.cost.total);
-  return Math.abs(d) < 1 ? 'Same as the cap' : d > 0 ? `${gbp(d)} under the cap` : `${gbp(-d)} over the cap`;
-};
-const tariffRow = (o, r, gas, tag = '') => `
-      <details class="row"${state.open.has(o.id) ? ' open' : ''} data-id="${esc(o.id)}"><summary><span class="row__name"><strong>${esc(o.name)}</strong><small>${o.quote ? 'Your quote' : esc(o.supplier)}${tag ? ` · ${tag}` : ''} · ${lasts(o)}</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>${r.cap ? capGap(o, r) : 'a year'}</small></span>${icon.down}</summary>
-        <div class="row__more">${o.electricity.slots ? dayStrip(o) : ''}${rates(o, gas)}${o.gasName && gas ? `<p class="terms">Electricity only. Gas is priced on ${esc(o.gasName)}.</p>` : ''}${o.note ? `<p class="terms">${esc(o.note)}</p>` : ''}${o.url ? outLink(o.url, `See it at ${esc(o.supplier)}`) : ''}</div></details>`;
+/* ---------- The comparison ---------- */
+
+const fixedFor = o => (o.variable || o.standard || o.follows ? 'Not fixed' : o.until ? `Until ${o.until.replace(/^(\w{3})\w*/, '$1')}` : o.term ? `${o.term} months` : 'Ask');
+const toLeave = (o, gas) => (o.exitFee == null ? (o.standard ? 'Free' : 'Ask') : o.exitFee ? `£${o.exitFee * (gas && !o.gasName ? 2 : 1)}` : 'Free');
+function tariffRow(o, r, gas, max) {
+  const best = o === r.best;
+  const tag = o.needs.includes('ev') ? 'For electric cars' : o.needs.includes('heatpump') ? 'For heat pumps' : o.electricity.slots ? 'Cheaper at quiet times' : '';
+  return openRow({
+    id: o.id, cls: best ? 'is-best' : '',
+    name: esc(o.name),
+    small: [best && 'My pick', o.quote ? 'Your quote' : !o.name.includes(o.supplier.split(' ')[0]) && esc(o.supplier), tag].filter(Boolean).join(' · '),
+    cells: [fixedFor(o), toLeave(o, gas), costCell(o.cost, max)],
+    more: `${o.electricity.slots ? dayStrip(o) : ''}${rates(o, gas)}${o.gasName && gas ? `<p class="terms">Electricity only. Gas is priced on ${esc(o.gasName)}.</p>` : ''}${o.note ? `<p class="terms">${esc(o.note)}</p>` : ''}${o.url ? outLink(o.url, `See it at ${esc(o.supplier)}`) : ''}`,
+  });
+}
+const costCell = (cost, max) => `<strong>${gbp(cost.total)}</strong><span class="mini" aria-hidden="true"><i class="elec" style="width:${(cost.electricity / max) * 100}%"></i>${cost.gas > 0 ? `<i class="gas" style="width:${(cost.gas / max) * 100}%"></i>` : ''}</span>`;
 
 /* Tariffs made for a car, a heat pump or solar whose prices I can't read. I read
  * each supplier's page on 28 December 2026. ScottishPower's came from a search,
@@ -550,44 +630,38 @@ const UNPRICED = [
 ];
 const unpricedRows = kinds => `<ul class="unpriced">${UNPRICED.filter(u => kinds.includes(u.for)).map(u => `<li><span class="row__name"><strong>${u.name}</strong><small>${u.what}</small></span>${outLink(u.url, `See it<span class="sr">: ${u.name}</span>`)}</li>`).join('')}</ul>`;
 
-function drawFit(r, use) {
-  const el = $('#fit');
+function drawFit(r) {
   const heatpump = state.home.heating === 'heatpump', { ev } = state.people;
   const kinds = [heatpump && 'heatpump', ev && 'ev'].filter(Boolean);
-  el.hidden = !r?.best || !(kinds.length || state.solar);
-  if (el.hidden) { el.innerHTML = ''; return; }
-  const names = joinWords([heatpump && 'heat pump', ev && 'electric car'].filter(Boolean));
-  if (!state.smart) {
-    el.innerHTML = `<h2 id="fit-h">Made for your ${names || 'solar panels'}</h2><p>These all need a smart meter. If you’d have one, change your answer under “Your home” and I’ll show them.</p>`;
-    return;
-  }
-  const rows = r.all.filter(o => o !== r.best && isSuited(o));
-  const tag = o => (kinds.length < 2 ? '' : o.needs.includes('ev') ? 'For electric cars' : 'For heat pumps');
-  const car = kinds.length ? `<h2 id="fit-h">Made for your ${names}</h2>
-    ${rows.length ? `<div class="rows">${rows.map(o => tariffRow(o, r, use.gas > 0, tag(o))).join('')}</div>` : ''}
-    <h3>Worth a quote too</h3><p>I can’t read these prices, so they’re not in my sums.</p>${unpricedRows(kinds)}` : '';
-  const sun = state.solar ? `<div class="fit__solar"><${kinds.length ? 'h3' : 'h2 id="fit-h"'}>With solar panels and a battery</${kinds.length ? 'h3' : 'h2'}>
-    <p>My sums assume you buy everything from the grid, so your real bill should be lower. How much lower depends on your roof and your battery, and I can’t work that out here. These two are built for it.</p>${unpricedRows(['solar'])}</div>` : '';
-  el.innerHTML = car + sun;
+  const names = joinWords([heatpump && 'heat pump', ev && 'electric car', state.solar && 'solar panels'].filter(Boolean));
+  $('#fold-fit').hidden = !r?.best || !names;
+  if (!r?.best || !names) return;
+  $('#fold-fit > summary').innerHTML = `More for your ${names}${icon.down}`;
+  $('#fit').innerHTML = `${kinds.length ? `<p>I can’t read these prices, so they’re not in the table. They’re worth a quote.</p>${unpricedRows(kinds)}` : ''}
+    ${state.solar ? `<p>My sums assume you buy everything from the grid, so with solar panels and a battery your real bill should be lower. How much lower depends on your roof and your battery. These two are built for it.</p>${unpricedRows(['solar'])}` : ''}`;
 }
 
 const VISIBLE = 5;
 function drawList(r, use) {
   if (!r?.best) { $('#list').innerHTML = ''; return; }
   const gas = use.gas > 0;
-  const others = r.all.filter(o => o !== r.best && !isSuited(o));
-  const benchmark = state.tariffs.cap;
-  const rows = others.filter(o => !o.standard);
+  const rows = r.all.filter(o => o !== r.best && !o.standard);
   const capRow = r.cap && { cap: true, cost: r.cap };
   if (capRow && !r.best.standard) { const at = rows.findIndex(o => o.cost.total > r.cap.total); rows.splice(at < 0 ? rows.length : at, 0, capRow); }
+  rows.unshift(r.best);
   const visible = state.showAll ? rows : rows.slice(0, VISIBLE);
-  if (!state.showAll && capRow && rows.includes(capRow) && !visible.includes(capRow)) visible[visible.length - 1] = capRow;
+  if (!state.showAll && capRow && rows.includes(capRow) && !visible.includes(capRow)) visible.push(capRow);
+  const max = Math.max(...visible.map(o => o.cost.total));
+  const suited = state.home.heating === 'heatpump' || state.people.ev;
   $('#list').innerHTML = `
-    <h2 id="list-h">Other tariffs</h2>
-    <div class="rows">${visible.map(o => (o.cap ? `
-      <div class="row row--cap"><span class="row__name"><strong>Price cap</strong><small>What you’ll pay if you’ve never switched, or a fix has run out</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>a year</small></span></div>` : tariffRow(o, r, gas))).join('')}</div>
-    ${rows.length > visible.length ? `<button class="more" type="button" id="show-all">Show all ${rows.filter(o => !o.cap).length}</button>` : ''}
-    <p class="aside">${missingText()}Octopus Agile and Tracker aren’t in this list because their prices keep changing. I’ve looked at <a href="#agile" data-jump>Agile over the last year</a> separately.</p>`;
+    <table class="t t--tariffs"><caption>How they compare</caption>
+      <thead><tr><th scope="col">Tariff</th><th scope="col">Fixed for</th><th scope="col">To leave</th><th scope="col">A year</th><td></td></tr></thead>
+      <tbody>${visible.map(o => (o.cap ? `<tr class="is-cap"><th scope="row"><strong>Price cap</strong><small>If you’ve never switched</small></th><td>Not fixed</td><td>Free</td><td>${costCell(o.cost, max)}</td><td></td></tr>` : tariffRow(o, r, gas, max))).join('')}</tbody></table>
+    <p class="key"><span><i class="elec"></i>Electricity</span>${gas ? '<span><i class="gas"></i>Gas</span>' : ''}</p>
+    ${rows.length > visible.length ? `<button class="more" type="button" id="show-all">Show all ${rows.filter(o => !o.cap).length} tariffs</button>` : ''}
+    ${state.tariffs.missing.length ? `<p class="terms">${missingText()}</p>` : ''}
+    ${suited && !state.smart ? '<p class="terms">Tariffs made for heat pumps and electric cars all need a smart meter, so I’ve left them out. You can change that under Home.</p>' : ''}
+    ${checkedLine(r)}`;
 }
 const joinWords = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const missingText = () => (state.tariffs.missing.length ? `<strong>I couldn’t get prices from ${joinWords(state.tariffs.missing)} just now</strong>, so there may be something cheaper. ` : '');
@@ -620,16 +694,15 @@ const monthName = d => new Date(+d + 864e5).toLocaleDateString('en-GB', { month:
 
 function drawAgile(r, use) {
   const el = $('#agile');
-  el.hidden = !r?.best;
-  if (el.hidden) { el.innerHTML = ''; return; }
-  const head = '<h2 id="agile-h">What about Octopus Agile?</h2>';
-  if (!state.smart) { el.innerHTML = `${head}<p>You’d need a smart meter. Agile charges a different price every half hour, and an older meter can’t record that.</p>`; return; }
+  $('#fold-agile > summary').innerHTML = `What about Octopus Agile?${icon.down}`;
+  if (!r?.best) { el.innerHTML = ''; return; }
+  if (!state.smart) { el.innerHTML = `<p>You’d need a smart meter. Agile charges a different price every half hour, and an older meter can’t record that.</p>`; return; }
 
   const known = agilePrices.get(state.place.zone);
   const { data, failed } = known || (agileNear ? getAgile() : {});
   const intro = '<p>Agile’s price changes every half hour, so I can’t rank it with the others. What I can do is look back and work out what it would have cost your home.</p>';
-  if (failed) { el.innerHTML = `${head}${intro}<p>I couldn’t get last year’s prices from Octopus just now. <button class="textlink" type="button" id="agile-retry">Try again</button></p>`; return; }
-  if (!data) { el.innerHTML = `${head}${intro}<p class="agile__wait">Adding up a year of prices…</p>`; return; }
+  if (failed) { el.innerHTML = `${intro}<p>I couldn’t get last year’s prices from Octopus just now. <button class="textlink" type="button" id="agile-retry">Try again</button></p>`; return; }
+  if (!data) { el.innerHTML = `${intro}<p class="agile__wait">Adding up a year of prices…</p>`; return; }
 
   const { best } = r;
   const storage = state.home.heating === 'storage';
@@ -649,7 +722,7 @@ function drawAgile(r, use) {
   const turned = lastGap && Math.sign(lastGap) !== (Math.abs(gap) < 20 ? 0 : Math.sign(gap));
   const lately = lastGap ? ` ${turned ? 'But in' : 'In'} ${monthName(last.from)}${turned ? '' : ' alone'} it would have cost you ${gbp(Math.abs(lastGap))} ${lastGap > 0 ? 'less' : 'more'}.` : '';
 
-  el.innerHTML = `${head}${intro}
+  el.innerHTML = `${intro}
     <div class="bars">
       ${bar(`Agile, ${span}`, a.total)}
       ${bar(`${name}, at today’s price`, a.today)}
@@ -703,8 +776,8 @@ function drawQuotes() {
   const absent = toAdd();
   const left = absent.filter(s => !state.quotes[s.id]);
   const r = rank(usage());
+  $('#fold-quotes > summary').innerHTML = `${left.length ? `Add ${joinWords(left.map(s => s.short))}` : absent.length ? 'Your quotes' : 'Got another quote?'}${icon.down}`;
   $('#quotes').innerHTML = `
-    <h2 id="quotes-h">${left.length ? `Add ${joinWords(left.map(s => s.short))}` : absent.length ? 'Your quotes' : 'Got another quote?'}</h2>
     <p>${absent.length ? `${absent.length > 1 ? 'They don’t' : `${absent[0].short} doesn’t`} share prices with websites like mine yet. ` : ''}Copy in the rates from a quote and I’ll rank it with the rest.</p>
     <div class="rows">${[...absent, ANYONE].map(s => quoteRow(s, r)).join('')}</div>`;
 }
@@ -781,28 +854,83 @@ $('#quotes').addEventListener('submit', e => { e.preventDefault(); saveQuote(e.t
 
 /* ---------- Grants ---------- */
 
-function drawGrants() {
+function grants() {
   const h = state.home;
-  const { open, ruledOut } = findGrants({ country: state.place.country, heating: h.heating, band: h.band, type: h.type, epcExpired: epcExpired(h) }, { ...state.you, ev: state.people.ev });
-  $('#grant-list').innerHTML = `
-    <ul class="schemes">${open.map(g => `
-      <li class="scheme"><div class="scheme__head"><h3>${g.name}</h3><p class="scheme__amount">${g.amount}</p></div>
-        <p class="scheme__status scheme__status--${g.status}">${g.status === 'likely' ? icon.tick : '<i></i>'}<span><strong>${g.status === 'likely' ? 'Looks likely' : 'Worth checking'}.</strong> ${g.why}.</span></p>
-        <p>${g.what}</p>
-        <p class="scheme__links">${outLink(g.url, `Check ${g.name}`)}${g.phone ? `<span>or call <a href="tel:${g.phone.replace(/\s/g, '')}">${g.phone}</a></span>` : ''}</p></li>`).join('')}</ul>
-    ${ruledOut.length ? `<details class="ruled"><summary>${ruledOut.length} that ${ruledOut.length === 1 ? 'doesn’t' : 'don’t'} fit${icon.down}</summary><ul>${ruledOut.map(g => `<li><strong>${g.name}.</strong> ${g.why}.</li>`).join('')}</ul></details>` : ''}
-    <p class="aside">I last checked these rules on ${longDate(CHECKED)}. Only the scheme itself can say yes.</p>`;
+  return findGrants({ country: state.place.country, heating: h.heating, band: h.band, type: h.type, epcExpired: epcExpired(h) }, { ...state.you, ev: state.people.ev });
 }
 
-function drawUpgrades() {
-  const h = state.home;
-  const list = (h.improvements || []).filter(i => h.heating !== 'heatpump' || !/heat pump/i.test(i.name));
-  $('#upgrades').hidden = !list.length;
-  if (!list.length) return;
-  const better = h.potentialBand && h.potentialBand !== h.band;
-  $('#upgrades').innerHTML = `<div><h2 id="upgrades-h">What your certificate suggests</h2>
-    <p>${better ? `Doing all of these could take your home from band ${esc(h.band)} to ${esc(h.potentialBand)}. ` : ''}Costs are the assessor’s guide from ${h.date ? new Date(h.date).getFullYear() : 'the time'}, so expect to pay more now.</p></div>
-    <ul>${list.map(i => `<li><span>${esc(i.name)}</span>${i.cost ? `<span>${esc(i.cost)}</span>` : ''}</li>`).join('')}</ul>`;
+/* Four questions, one at a time. */
+const QUIZ = [
+  { name: 'tenure', ask: 'Do you own or rent?', options: [['own', 'Own'], ['rent', 'Rent privately'], ['social', 'Social housing']], said: { own: 'You own it', rent: 'You rent', social: 'Social housing' } },
+  { name: 'benefits', ask: 'Does anyone at home get means-tested benefits?', hint: 'Such as Universal Credit, Pension Credit or Housing Benefit.', said: { true: 'Gets benefits', false: 'No benefits' } },
+  { name: 'lowIncome', ask: 'Is your household income £36,000 a year or less?', said: { true: '£36,000 or less', false: 'Over £36,000' } },
+  { name: 'pension', ask: 'Was anyone at home born on or before 27 June 1960?', said: { true: 'Born by June 1960', false: 'Born after June 1960' } },
+];
+function drawQuiz() {
+  const q = QUIZ[state.asking];
+  const said = QUIZ.filter(x => state.you[x.name] != null).map(x => x.said[state.you[x.name]]);
+  $('#quiz').innerHTML = q ? `
+    <p class="quiz__at">Question ${state.asking + 1} of ${QUIZ.length}</p>
+    <h2 id="quiz-q" tabindex="-1">${q.ask}</h2>
+    ${q.hint ? `<p class="hint">${q.hint}</p>` : ''}
+    <div class="quiz__options">${(q.options || [['true', 'Yes'], ['false', 'No']]).map(([v, label]) => `<button type="button" class="small${String(state.you[q.name]) === v ? ' is-on' : ''}" data-say="${v}">${label}</button>`).join('')}</div>
+    <p class="quiz__nav">${state.asking ? '<button type="button" class="textlink" data-ask="-1">Back</button>' : '<span>Your answers stay on this page.</span>'}<button type="button" class="textlink" data-ask="1">Skip</button></p>`
+    : `<p class="quiz__said" id="quiz-q" tabindex="-1">${said.length ? said.join(' · ') : 'You skipped the questions, so this is everything you might get.'} <button type="button" class="textlink" data-ask="0">${said.length ? 'Change' : 'Answer them'}</button></p>`;
+}
+$('#quiz').addEventListener('click', e => {
+  const { say, ask } = e.target.closest('button')?.dataset || {};
+  if (say == null && ask == null) return;
+  const q = QUIZ[state.asking];
+  if (say != null) state.you[q.name] = q.options ? say : say === 'true';
+  if (ask === '1') state.you[q.name] = null;
+  state.asking = ask === '0' ? 0 : state.asking + (ask === '-1' ? -1 : 1);
+  drawQuiz();
+  drawGrants();
+  $('#quiz-q').focus({ preventScroll: true });
+});
+
+function drawGrants() {
+  const { open, ruledOut } = grants();
+  const chance = { likely: `<span class="chance chance--likely">${icon.tick}Likely</span>`, maybe: '<span class="chance"><i></i>Maybe</span>' };
+  $('#grant-list').innerHTML = `
+    <table class="t t--grants"><caption class="sr">Grants and discounts you might get</caption>
+      <thead><tr><th scope="col">Grant</th><th scope="col">Worth</th><th scope="col">Chance</th><td></td></tr></thead>
+      <tbody>${open.map(g => openRow({
+        id: `grant-${g.id}`, name: g.name, part: GRANT_PART[g.id]?.[0], cells: [`<strong>${g.amount}</strong>`, chance[g.status]],
+        more: `<p>${g.why}. ${g.what}</p><p class="scheme__links">${outLink(g.url, `Check ${g.name}`)}${g.phone ? `<span>or call <a href="tel:${g.phone.replace(/\s/g, '')}">${g.phone}</a></span>` : ''}</p>`,
+      })).join('')}</tbody></table>
+    ${ruledOut.length ? `<details class="fold"><summary>${ruledOut.length} that ${ruledOut.length === 1 ? 'doesn’t' : 'don’t'} fit${icon.down}</summary><ul class="fold__in ruled">${ruledOut.map(g => `<li><strong>${g.name}.</strong> ${g.why}.</li>`).join('')}</ul></details>` : ''}
+    <p class="terms">I last checked these rules on ${longDate(CHECKED)}. Only the scheme itself can say yes.</p>`;
+  if (panels.now === 'grants') drawStage();
+}
+
+/* ---------- Savings ---------- */
+
+const upgrades = () => (state.home.improvements || [])
+  .filter(i => state.home.heating !== 'heatpump' || !/heat pump|boiler/i.test(i.name))
+  .map(i => ({ ...i, part: partOf(i.name) }));
+
+function drawSavings(r) {
+  const h = state.home, list = upgrades();
+  const switching = r?.best && isWorth(r) ? Math.round(r.saving) : 0;
+  const priced = list.some(i => i.saving), total = list.reduce((sum, i) => sum + (i.saving || 0), 0);
+  const max = Math.max(switching, ...list.map(i => i.saving || 0), 1);
+  const saves = n => (n ? `<strong>£${num(n)}</strong><span class="mini" aria-hidden="true"><i style="width:${(n / max) * 100}%"></i></span>` : '<span class="none">Not given</span>');
+  const year = h.date ? new Date(h.date).getFullYear() : null;
+  const better = h.potentialBand && h.band && h.potentialBand < h.band;
+  const rows = [
+    switching ? `<tr class="is-best"><th scope="row"><button type="button" class="r__go" data-go="tariff"><strong>Switch tariff</strong><small>${esc(fullName(r.best))}</small></button></th><td>Free</td><td>${saves(switching)}</td></tr>` : '',
+    ...list.map(i => `<tr${i.part ? ` data-part="${i.part}"` : ''}><th scope="row"><strong>${esc(i.name)}</strong>${payback(i) ? `<small>${payback(i)}</small>` : ''}</th><td>${i.cost ? esc(i.cost).replace(' to ', ' to<br>') : '<span class="none">Not given</span>'}</td>${priced || switching ? `<td>${saves(i.saving)}</td>` : ''}</tr>`),
+  ].join('');
+  $('#pane-savings').innerHTML = `
+    ${rows ? `<table class="t t--savings"><caption>What would cut your bills</caption>
+      <thead><tr><th scope="col">Do this</th><th scope="col">Cost</th>${priced || switching ? '<th scope="col">Saves a year</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`
+      : '<p>You’re already in good shape. Nothing beats the price cap for you right now, and I don’t have any improvements to suggest.</p>'}
+    ${total || better ? `<p class="total">${total ? `All the home improvements together: <strong>£${num(total)} a year</strong>` : 'All the home improvements together'}${better ? `${total ? ', and ' : ' would take you '}from band <span class="band band--${esc(h.band)}">${esc(h.band)}</span> to <span class="band band--${esc(h.potentialBand)}">${esc(h.potentialBand)}</span>` : ''}.</p>` : ''}
+    ${list.length ? `<p><button type="button" class="textlink" data-go="grants">See if a grant would help pay</button></p>
+      <p class="terms">The improvements come from your certificate. ${priced ? `The costs and savings are the assessor’s guide${year ? ` from ${year}` : ''}, and prices have moved since. Real homes also tend to use less energy than certificates predict, so the savings may be smaller.` : `The costs are the assessor’s guide${year ? ` from ${year}` : ''}, so expect to pay more now.`}${switching ? ' The tariff saving is mine, against the price cap.' : ''}</p>`
+      : h.fromEpc ? '<p class="terms">Your certificate doesn’t suggest any improvements.</p>'
+      : `<p class="terms">An energy certificate would list improvements for your home, with costs and savings. You don’t have one here, so I can only tell you about your tariff${switching ? ', measured against the price cap' : ''}.</p>`}`;
 }
 
 /* ---------- The small print ---------- */
@@ -831,7 +959,7 @@ function drawMethod(use) {
 
 /* ---------- Everything you can change on the result ---------- */
 
-$('#home').addEventListener('change', e => {
+$('#home-questions').addEventListener('change', e => {
   const { name, value } = e.target;
   if (name === 'adults') state.people.adults = Number(value);
   else if (name === 'smart') state.smart = value === 'yes';
@@ -840,7 +968,6 @@ $('#home').addEventListener('change', e => {
 });
 $('#best').addEventListener('click', e => {
   const id = e.target.closest('button')?.id;
-  if (id === 'to-quotes') { $('#quotes').scrollIntoView({ block: 'start' }); $('#quotes [data-quote]')?.focus({ preventScroll: true }); }
   if (id === 'bill-edit') { state.editing = true; update(); $('#bill input').select(); }
   if (id === 'bill-cancel') { state.editing = false; update(); $('#bill-edit').focus(); }
   if (id === 'bill-clear') { state.bill = null; update({ announce: true }); $('#bill-edit').focus(); }
@@ -862,26 +989,18 @@ $('#best').addEventListener('submit', e => {
   update({ announce: true });
   $('#bill-edit').focus();
 });
-$('#grant-questions').addEventListener('change', e => {
-  const { name, value } = e.target;
-  state.you[name] = name === 'tenure' ? value : value === 'yes';
-  drawGrants();
-});
 $('#list').addEventListener('click', e => {
-  if (e.target.closest('[data-jump]')) { e.preventDefault(); $('#agile').scrollIntoView({ block: 'start' }); return; } // the address bar holds the view
   if (e.target.id !== 'show-all') return;
-  const next = document.querySelectorAll('#list .row').length;
+  const next = document.querySelectorAll('#list tbody > tr:not(.r__more)').length - 1;
   state.showAll = true;
   update();
-  const row = document.querySelectorAll('#list .row')[next - 1];
-  (row?.querySelector('summary') || row)?.focus?.();
+  document.querySelectorAll('#list tbody > tr:not(.r__more)')[next]?.querySelector('button')?.focus();
 });
-for (const part of ['#fit', '#list', '#agile']) {
-  $(part).addEventListener('toggle', e => {
-    const { id } = e.target.dataset;
-    if (id) state.open[e.target.open ? 'add' : 'delete'](id);
-  }, true);
-}
+$('#agile').addEventListener('toggle', e => {
+  const { id } = e.target.dataset;
+  if (id) state.open[e.target.open ? 'add' : 'delete'](id);
+}, true);
+$('#strip').addEventListener('click', e => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) panels.go(to); });
 document.addEventListener('click', async e => {
   if (e.target.id === 'edit-home') {
     const h = state.home;
@@ -897,6 +1016,8 @@ document.addEventListener('click', async e => {
 // Without the certificate lookup there is no address list, so don't promise one.
 if (!EPC_ENDPOINT) document.querySelectorAll('[data-epc]').forEach(el => { el.textContent = el.dataset.epc; });
 const startLabel = $('#postcode-form .go').textContent.trim();
+
+const panels = pager({ tabs: $('#tabs'), strip: $('#strip'), stage: $('#stage'), onChange: () => drawStage() });
 
 streetBusy = lightStreet($('#street'));
 document.querySelectorAll('[data-licence]').forEach(el => el.append($('#licence').content.cloneNode(true)));

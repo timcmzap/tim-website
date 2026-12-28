@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { handleEpc, latestPerHome, readCertificate, readHeating, tidyAddress, tidyCost } from '../server/epc.mjs';
+import { handleEpc, latestPerHome, readCertificate, readHeating, tidyAddress, tidyCost, tidyPart } from '../server/epc.mjs';
 import { adultFactor, bedroomsFrom, estimateUsage, lookUp, withBill } from '../../../projects/tariff-checker/js/usage.js';
 import { getPatiently, readRates, realSuppliers, toOffers } from '../server/official.mjs';
 import { averageRates, checkRate, cleanName, costOf, DAY_SHAPE, directDebit, followStandard, isSuited, nightSlots, pairGas, pickProducts, quoteOffer, rankTariffs, readOfficial, SUPPLIERS, toSlots } from '../../../projects/tariff-checker/js/tariffs.js';
 import { findGrants } from '../../../projects/tariff-checker/js/grants.js';
+import { partOf, payback } from '../../../projects/tariff-checker/js/savings.js';
 import { compareAgile, HEAT_SHARE, lastTwelve, readMonth } from '../../../projects/tariff-checker/js/agile.js';
 
 const fixtures = new URL('./fixtures/', import.meta.url);
@@ -29,6 +30,15 @@ test('every sample certificate gives a usable home', () => {
     assert.ok(h.area > 0, `${f} area`);
     assert.ok(estimateUsage(table, h), `${f} usage`);
     assert.equal(new Set(h.improvements.map(i => i.name)).size, h.improvements.length, `${f} repeats an improvement`);
+    assert.ok(h.parts.length >= 6, `${f} parts`);
+    for (const p of h.parts) {
+      assert.ok(p.what && !/assumed|undefined|\[object/.test(p.what), `${f} ${p.part}: ${p.what}`);
+      assert.ok(p.rating === null || (p.rating >= 1 && p.rating <= 5), `${f} ${p.part} rating`);
+    }
+    for (const i of h.improvements) {
+      assert.ok(i.saving === null || i.saving > 0, `${f} ${i.name} saving`);
+      assert.ok(partOf(i.name), `${f}: which part is ${i.name}?`);
+    }
   }
 });
 
@@ -78,6 +88,24 @@ test('improvement costs are readable whatever the certificate did to the pound s
   assert.equal(tidyCost('14,000'), '£14,000');
   assert.equal(tidyCost({ value: '15', currency: 'GBP' }), '£15');
   assert.equal(tidyCost(null), null);
+});
+
+test('parts of a home are described in plain words', () => {
+  assert.equal(tidyPart('Solid brick, as built, no insulation (assumed)'), 'Solid brick, no insulation');
+  assert.equal(tidyPart('Low energy lighting in 67% of fixed outlets'), '67% low energy bulbs');
+  assert.equal(tidyPart('Low energy lighting in all fixed outlets'), 'All low energy bulbs');
+});
+
+test('each improvement points at the right part of the house', () => {
+  for (const [name, part] of [['Air source heat pump with underfloor heating', 'heating'], ['Internal or external wall insulation', 'walls'], ['Solar panels', 'roof'], ['Loft insulation', 'roof'], ['Floor insulation', 'floor'], ['Low energy lighting', 'lighting'], ['Double glazing', 'windows']]) assert.equal(partOf(name), part, name);
+});
+
+test('payback times', () => {
+  assert.equal(payback({ cost: '£5,000 to £8,000', saving: 302 }), 'Pays back in about 22 years');
+  assert.equal(payback({ cost: '£15', saving: 18 }), 'Pays back within a year');
+  assert.equal(payback({ cost: '£4,000 to £14,000', saving: 88 }), 'Takes over 40 years to pay back');
+  assert.equal(payback({ cost: null, saving: 88 }), '');
+  assert.equal(payback({ cost: '£15', saving: null }), '');
 });
 
 const ask = (what, opts = {}, headers = {}) => handleEpc(new Request('http://x/api/epc', { method: 'POST', body: JSON.stringify(what), headers }), { token: 't', ...opts });

@@ -66,16 +66,19 @@ python3 apps/tariff-checker/render/finish.py page /tmp/homes projects/tariff-che
 
 The names are `street`, `detached`, `semi`, `end`, `mid`, `bungalow`, `flats` and `converted`. For a quick look, use a low `spp` and `finish.py look /tmp/homes semi`.
 
+The big picture on the result page is `{name}-{day|dusk}-on-big.webp`. The labels point at spots listed in `SPOTS` in `js/hub.js`, so check those if you change a building or the camera.
+
 ## Where the numbers come from
 
 | What | Source | Changes |
 |---|---|---|
 | Prices | Octopus, E.ON Next and EDF price feeds, fetched live | Constantly |
-| A year of Agile | Octopus price feed, fetched live when someone scrolls near that section (`js/agile.js`) | Moves on by itself each month |
+| A year of Agile | Octopus price feed, fetched live when someone opens that section (`js/agile.js`) | Moves on by itself each month |
 | When heating happens | Met Office Central England Temperature, 1991 to 2020 | Never |
 | Car, heat pump and solar tariffs I can't price | Suppliers' own pages, listed in `UNPRICED` in `js/app.js` | Re-read each link now and then. Last read 28 December 2026 |
 | British Gas and Fuse | A quote the reader types in, then the official feed | See above |
 | Similar homes | DESNZ NEED 2026, in `projects/tariff-checker/data/` | Yearly. Download the new tables, then run `tools/build-usage-data.py` |
+| Ratings, improvements, costs and savings | The home's own certificate, read by `server/epc.mjs`. Shown as the assessor's guide, with the year | With each new certificate |
 | Grant rules | GOV.UK, gov.wales and mygov.scot, in `js/grants.js` | Often. Re-read each link, then change `CHECKED` |
 | Sample certificates | MHCLG's [epb-data-warehouse](https://github.com/communitiesuk/epb-data-warehouse) test fixtures, MIT licence | Never |
 

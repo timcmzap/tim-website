@@ -132,26 +132,44 @@
     <div class="container">
       <p class="where" id="where"></p>
       <h1 class="answer" id="answer" tabindex="-1"></h1>
-      <form class="setup" id="setup"></form>
-      <div class="result">
-        <div class="result__best" id="best"></div>
-        <aside class="result__home" id="home" aria-label="Your home"></aside>
-        <div class="result__list">
-          <section class="fit" id="fit" aria-labelledby="fit-h" hidden></section>
-          <section class="quotes" id="quotes" aria-labelledby="quotes-h"></section>
-          <section id="list" aria-labelledby="list-h"></section>
-          <section class="agile" id="agile" aria-labelledby="agile-h"></section>
+      <div class="hub">
+        <div class="stage" id="stage">
+          <div class="pins pins--top"></div>
+          <div class="stage__home" id="stage-home"></div>
+          <div class="pins pins--foot"></div>
+          <svg class="stage__lines" aria-hidden="true"></svg>
+        </div>
+        <div class="hub__info">
+          <div class="tabs" id="tabs" role="tablist" aria-label="Your results">
+            <button type="button" role="tab" id="tab-tariff" aria-controls="pane-tariff" aria-selected="true">Tariff</button>
+            <button type="button" role="tab" id="tab-home" aria-controls="pane-home" aria-selected="false" tabindex="-1">Home</button>
+            <button type="button" role="tab" id="tab-savings" aria-controls="pane-savings" aria-selected="false" tabindex="-1">Savings</button>
+            <button type="button" role="tab" id="tab-grants" aria-controls="pane-grants" aria-selected="false" tabindex="-1">Grants</button>
+          </div>
+          <div class="strip" id="strip">
+            <section class="pane" role="tabpanel" id="pane-tariff" data-pane="tariff" aria-labelledby="tab-tariff">
+              <div id="best"></div>
+              <form class="setup" id="setup"></form>
+              <div id="list"></div>
+              <div class="folds">
+                <details class="fold" id="fold-why"><summary></summary><div class="fold__in" id="why"></div></details>
+                <details class="fold" id="fold-fit" hidden><summary></summary><div class="fold__in" id="fit"></div></details>
+                <details class="fold" id="fold-quotes"><summary></summary><div class="fold__in quotes" id="quotes"></div></details>
+                <details class="fold" id="fold-agile"><summary></summary><div class="fold__in agile" id="agile"></div></details>
+              </div>
+            </section>
+            <section class="pane" role="tabpanel" id="pane-home" data-pane="home" aria-labelledby="tab-home">
+              <div id="home"></div>
+              <form id="home-questions"></form>
+            </section>
+            <section class="pane" role="tabpanel" id="pane-savings" data-pane="savings" aria-labelledby="tab-savings"></section>
+            <section class="pane" role="tabpanel" id="pane-grants" data-pane="grants" aria-labelledby="tab-grants">
+              <div class="quiz" id="quiz"></div>
+              <div id="grant-list"></div>
+            </section>
+          </div>
         </div>
       </div>
-      <section class="grants" id="grants" aria-labelledby="grants-h">
-        <div class="grants__ask">
-          <h2 id="grants-h">Grants and discounts</h2>
-          <p>Four quick questions to narrow these down. Your answers stay on this page.</p>
-          <form id="grant-questions"></form>
-        </div>
-        <div class="grants__list" id="grant-list"></div>
-      </section>
-      <section class="upgrades" id="upgrades" aria-labelledby="upgrades-h" hidden></section>
       <section class="method" id="method"></section>
       <div data-licence id="result-licence"></div>
     </div>
