@@ -60,7 +60,7 @@ The post is live — visit `/blog/post.html?slug=your-slug`.
 ## Theme
 
 - Accent: orange (`--accent` in `styles.css`) — tweak the hex to taste.
-- Fonts: Space Grotesk (display), Inter (body), JetBrains Mono (code) — all from Google Fonts.
+- Fonts: Caprasimo (big headings and the logo) and Figtree (everything else), both from Google Fonts.
 - Dark mode toggles via the moon icon in the nav; preference is remembered in `localStorage`.
 
 ## Deploying
