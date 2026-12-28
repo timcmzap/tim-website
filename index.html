@@ -7,7 +7,7 @@
   <meta name="description" content="Personal site of Tim Maxwell: commercial founder and operator across energy, EVs and carbon." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@600&family=Funnel+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="assets/styles.css" />
@@ -150,14 +150,13 @@
   const ctx = canvas.getContext('2d');
   const hero = canvas.parentElement;
   const dpr = window.devicePixelRatio || 1;
-  const COUNT = 80;
   const MAX_DIST = 130;
   let w = 0, h = 0;
   let particles = [];
   let mouse = { x: -9999, y: -9999 };
 
   function getAccent() {
-    const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#FF5A1F';
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0B0B0B';
     const hex = v.replace('#', '');
     return {
       r: parseInt(hex.substr(0, 2), 16),
@@ -177,7 +176,8 @@
 
   function init() {
     particles = [];
-    for (let i = 0; i < COUNT; i++) {
+    const count = Math.min(80, Math.round(w * h / 4500)); // fewer on phones, so the text stays clear
+    for (let i = 0; i < count; i++) {
       particles.push({
         x: Math.random() * w,
         y: Math.random() * h,
@@ -213,7 +213,7 @@
         const dy = particles[i].y - particles[j].y;
         const d = Math.sqrt(dx*dx + dy*dy);
         if (d < MAX_DIST) {
-          const alpha = (1 - d / MAX_DIST) * 0.35;
+          const alpha = (1 - d / MAX_DIST) * 0.2;
           ctx.strokeStyle = 'rgba(' + accent.r + ',' + accent.g + ',' + accent.b + ',' + alpha + ')';
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -225,7 +225,7 @@
     }
 
     for (const p of particles) {
-      ctx.fillStyle = 'rgba(' + accent.r + ',' + accent.g + ',' + accent.b + ',0.65)';
+      ctx.fillStyle = 'rgba(' + accent.r + ',' + accent.g + ',' + accent.b + ',0.4)';
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();

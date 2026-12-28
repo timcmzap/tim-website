@@ -11,8 +11,8 @@
 
 /* ---------- Buttons ---------- */
 .uem-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 18px; border-radius: 999px; border: 1px solid transparent; font: 600 0.92rem/1.2 var(--font-body); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
-.uem-btn--primary { background: var(--accent); color: #1A1410; }
-.uem-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+.uem-btn--primary { background: var(--accent); color: var(--on-accent); }
+.uem-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 84%, var(--on-accent)); }
 .uem-btn--ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 .uem-btn--ghost:hover:not(:disabled) { border-color: var(--ink-2); }
 .uem-btn:disabled { opacity: 0.4; cursor: default; }
@@ -29,7 +29,7 @@
 
 /* Interface over the picture: the same dark colours in both themes, so it
    reads the same over bright cloud and over dusk. See Glass, below. */
-.uem-canvas-wrap { --p: #15181b; --p2: #20252a; --pi: #f4f1ec; --pi2: #c3c6c8; --pl: rgba(255, 255, 255, 0.13); }
+.uem-canvas-wrap { --p: #15181b; --p2: #20252a; --pi: #f5f5f5; --pi2: #c3c6c8; --pl: rgba(255, 255, 255, 0.13); }
 
 .uem-poster__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .uem-poster__cta { position: absolute; left: 24px; bottom: 24px; width: min(560px, calc(100% - 48px)); padding: 22px 24px; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.55); }
@@ -71,14 +71,14 @@
 
 /* ---------- Markers ---------- */
 .uem-pins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
-.uem-pin { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 8px; padding: 6px 11px 6px 9px; border: 0; border-radius: 8px; background: rgba(21, 24, 27, 0.9); color: #f4f1ec; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto; will-change: transform; }
+.uem-pin { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 8px; padding: 6px 11px 6px 9px; border: 0; border-radius: 8px; background: rgba(21, 24, 27, 0.9); color: #f5f5f5; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto; will-change: transform; }
 .uem-pin__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
 .uem-pin__text { display: flex; flex-direction: column; line-height: 1.2; }
 .uem-pin b { font-weight: 600; font-size: 0.84rem; }
 .uem-pin small { font-size: 0.72rem; color: #c3c6c8; }
 .uem-pin__stalk { position: absolute; top: 100%; left: 50%; width: 1px; background: linear-gradient(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.35)); pointer-events: none; }
 .uem-pin:hover { background: #15181b; z-index: 2; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); }
-.uem-pin.is-active { background: #f4f1ec; color: #15181b; z-index: 1; }
+.uem-pin.is-active { background: #f5f5f5; color: #15181b; z-index: 1; }
 .uem-pin.is-active small { color: #4b5054; }
 .uem-pin.is-active .uem-pin__dot { box-shadow: 0 0 0 1px rgba(21, 24, 27, 0.55); }
 
@@ -186,12 +186,12 @@
 .uem-canvas-wrap {
   --g-ink: #101316; --g-tint: rgba(255, 255, 255, 0.4); --g-list: rgba(255, 255, 255, 0.62); --g-hover: rgba(255, 255, 255, 0.35); --g-on: rgba(255, 255, 255, 0.8);
   --g-behind: blur(12px) saturate(1.8) brightness(1.12); --g-edge: rgba(255, 255, 255, 0.55); --g-shine: rgba(255, 255, 255, 0.85);
-  --g-go: rgba(255, 112, 56, 0.6); --g-go-hover: rgba(255, 112, 56, 0.78); --g-go-behind: blur(12px) saturate(1.6) brightness(1.12); --g-go-ink: #1a0f09;
+  --g-go: rgba(16, 19, 22, 0.5); --g-go-hover: rgba(16, 19, 22, 0.66); --g-go-behind: blur(12px) saturate(1.6) brightness(0.6); --g-go-ink: #fff;
 }
 [data-theme='dark'] .uem-canvas-wrap {
   --g-ink: #fff; --g-tint: rgba(21, 24, 27, 0.12); --g-list: rgba(21, 24, 27, 0.42); --g-hover: rgba(255, 255, 255, 0.12); --g-on: rgba(255, 255, 255, 0.62);
   --g-behind: blur(12px) saturate(1.7) brightness(0.6); --g-edge: rgba(255, 255, 255, 0.26); --g-shine: rgba(255, 255, 255, 0.42);
-  --g-go: rgba(255, 90, 31, 0.5); --g-go-hover: rgba(255, 90, 31, 0.62); --g-go-behind: blur(12px) saturate(1.5) brightness(0.45); --g-go-ink: #fff;
+  --g-go: rgba(255, 255, 255, 0.62); --g-go-hover: rgba(255, 255, 255, 0.78); --g-go-behind: blur(12px) saturate(1.5) brightness(1.1); --g-go-ink: #101316;
 }
 .uem-switch, .uem-lens, .uem-tour, .uem-tools__row, .uem-key, .uem-list, .uem-close, .uem-pin, .uem-tourstart, .uem-tour .uem-btn--primary {
   background: var(--g-tint); -webkit-backdrop-filter: var(--g-behind); backdrop-filter: var(--g-behind); color: var(--g-ink); border-color: transparent;
@@ -215,8 +215,8 @@
 .is-phone:has(.uem-list) :is(.uem-top, .uem-key, .uem-pin) { visibility: hidden !important; }
 .uem :is(.uem-switch, .uem-lens, .uem-tour, .uem-tools__row, .uem-list) button:focus-visible, .uem :is(.uem-close, .uem-pin, .uem-tourstart):focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 5px rgba(16, 19, 22, 0.7); }
 @media (prefers-reduced-transparency: reduce) {
-  .uem-canvas-wrap { --g-tint: #e9ebea; --g-list: #e9ebea; --g-on: #fff; --g-behind: none; --g-go: #ff7038; --g-go-behind: none; }
-  [data-theme='dark'] .uem-canvas-wrap { --g-tint: var(--p); --g-list: var(--p); --g-on: var(--pi); --g-behind: none; --g-go: #b93a0c; --g-go-behind: none; }
+  .uem-canvas-wrap { --g-tint: #e9ebea; --g-list: #e9ebea; --g-on: #fff; --g-behind: none; --g-go: #15181b; --g-go-behind: none; }
+  [data-theme='dark'] .uem-canvas-wrap { --g-tint: var(--p); --g-list: var(--p); --g-on: var(--pi); --g-behind: none; --g-go: #f5f5f5; --g-go-behind: none; }
 }
 
 /* ---------- Smaller screens ---------- */
@@ -233,7 +233,7 @@
   .uem-poster { height: clamp(232px, calc(100svh - 296px), 620px); }
   .uem-poster__cta { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 14px 16px; }
   .uem-poster__cta h2 { font-size: 1.12rem; margin-bottom: 10px; }
-  .uem-choice { min-height: 50px; justify-content: center; align-items: center; background: var(--accent); border-color: transparent; color: #1A1410; }
+  .uem-choice { min-height: 50px; justify-content: center; align-items: center; background: var(--accent); border-color: transparent; color: var(--on-accent); }
   .uem-choice:hover { background: var(--accent); }
   .uem-choice span, .uem-poster__cta .uem-poster__alt { display: none; }
   .uem-stage__note { padding: 0 8px; }
