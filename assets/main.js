@@ -60,13 +60,45 @@
     const href = a.getAttribute("href");
     if (!href) return;
     const target = normalise(new URL(href, location.href).pathname);
-    if (target === here) a.classList.add("active");
+    if (target === here) {
+      a.classList.add("active");
+      a.setAttribute("aria-current", "page");
+    }
     // Any page inside /blog/ keeps the Blog link lit, including post.html.
     // Resolve first: blog pages link to "index.html", not "blog/index.html".
     if (here.includes("/blog/") && target.includes("/blog/")) {
       a.classList.add("active");
     }
   });
+})();
+
+// ---------- Phone menu ----------
+(function () {
+  const nav = document.querySelector(".nav");
+  const button = nav && nav.querySelector(".nav__toggle");
+  if (!button) return;
+  button.hidden = false; // hidden in the page itself, so it never shows without this script
+
+  const setOpen = (open) => {
+    nav.classList.toggle("is-open", open);
+    button.setAttribute("aria-expanded", String(open));
+    button.textContent = open ? "Close" : "Menu";
+  };
+  const isOpen = () => nav.classList.contains("is-open");
+
+  button.addEventListener("click", () => setOpen(!isOpen()));
+  // Tapping a link, or anywhere outside the bar, closes it.
+  document.addEventListener("click", (e) => {
+    if (isOpen() && (!nav.contains(e.target) || e.target.closest(".nav a"))) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) { setOpen(false); button.focus(); }
+  });
+  nav.addEventListener("focusout", (e) => {
+    if (isOpen() && e.relatedTarget && !nav.contains(e.relatedTarget)) setOpen(false);
+  });
+  // Turning the phone sideways or widening the window brings back the full bar.
+  window.matchMedia("(max-width: 720px)").addEventListener("change", () => setOpen(false));
 })();
 
 // ---------- Filter bar (projects + blog) ----------

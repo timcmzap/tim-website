@@ -34,12 +34,16 @@
   <div class="nav__inner">
     <a class="nav__brand" href="/index.html">tim<span>.</span></a>
     <div class="nav__links">
-      <a href="/work.html">Work</a>
-      <a href="/projects.html">Projects</a>
-      <a href="/blog/index.html">Blog</a>
+      <div class="nav__menu" id="nav-menu">
+        <a href="/about.html">About</a>
+        <a href="/work.html">Work</a>
+        <a href="/projects.html">Projects</a>
+        <a href="/blog/index.html">Blog</a>
+      </div>
       <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-menu" hidden>Menu</button>
     </div>
   </div>
 </nav>
