@@ -76,13 +76,13 @@ export const SUPPLIERS = [
 
 /* ---------- Reading the feeds ---------- */
 
-async function getJson(url) {
+export async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout?.(15000) });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res.json();
 }
 
-async function listProducts(api) {
+export async function listProducts(api) {
   const first = await getJson(`${api}/products/?page_size=100`);
   const pages = Math.ceil(first.count / 100);
   const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => getJson(`${api}/products/?page_size=100&page=${i + 2}`)));

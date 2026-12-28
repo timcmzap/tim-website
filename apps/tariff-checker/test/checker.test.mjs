@@ -7,6 +7,7 @@ import { adultFactor, bedroomsFrom, estimateUsage, lookUp, withBill } from '../.
 import { getPatiently, readRates, realSuppliers, toOffers } from '../server/official.mjs';
 import { averageRates, checkRate, cleanName, costOf, DAY_SHAPE, directDebit, nightSlots, pairGas, pickProducts, quoteOffer, rankTariffs, readOfficial, SUPPLIERS, toSlots } from '../../../projects/tariff-checker/js/tariffs.js';
 import { findGrants } from '../../../projects/tariff-checker/js/grants.js';
+import { compareAgile, HEAT_SHARE, lastTwelve, readMonth } from '../../../projects/tariff-checker/js/agile.js';
 
 const fixtures = new URL('./fixtures/', import.meta.url);
 const table = JSON.parse(readFileSync(new URL('../../../projects/tariff-checker/data/usage-south-west.json', import.meta.url)));
@@ -350,4 +351,85 @@ test('typed rates: pence are read, pounds and slips are caught', () => {
   assert.match(checkRate('gasRate', '265').error, /wrong/);
   assert.match(checkRate('gasRate', 'abc').error, /numbers/);
   assert.match(checkRate('gasRate', '').error, /every rate/);
+});
+
+/* ---------- Octopus Agile ---------- */
+
+/* Half-hourly prices for a month: price(slot, day) in pence without VAT. */
+const londonHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const slotOf = t => { const [h, m] = londonHour.format(t).split(':').map(Number); return h * 2 + (m >= 30 ? 1 : 0); };
+const fakeMonth = (m, price) => {
+  const out = [];
+  for (let t = +m.from; t < +m.to; t += 1800e3) out.push({ value_exc_vat: price(slotOf(new Date(t))), value_inc_vat: 999, valid_from: new Date(t).toISOString(), payment_method: null });
+  return out;
+};
+const agileYear = (price, now = new Date('2026-12-28T12:00:00Z')) => ({ standing: 40, months: lastTwelve(now).map(m => readMonth(fakeMonth(m, price), m)) });
+const flatOffer = (rate, standing) => ({ shape: 'flat', electricity: { rate, standing } });
+
+test('the last twelve full months start and end at midnight in London', () => {
+  const m = lastTwelve(new Date('2026-12-28T12:00:00Z'));
+  assert.equal(m.length, 12);
+  assert.equal(m[0].from.toISOString(), '2025-12-01T00:00:00.000Z');
+  assert.equal(m[11].to.toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.equal(m[4].from.toISOString(), '2026-03-31T23:00:00.000Z'); // April, on summer time
+  assert.deepEqual(m.map(x => x.month), [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (let i = 1; i < 12; i++) assert.equal(+m[i].from, +m[i - 1].to);
+  // Late on 31 May in UTC is already June in London.
+  assert.equal(lastTwelve(new Date('2026-05-31T23:30:00Z'))[11].month, 4);
+});
+
+test('Agile at one price all year costs the same as a flat tariff at that price', () => {
+  const usage = { parts: { base: 2700, heat: 3000, ev: 2000 } };
+  const offer = flatOffer(25, 40);
+  const a = compareAgile(agileYear(() => 25), usage, offer);
+  near(a.total, costOf(offer, { ...usage, gas: 0 }).electricity);
+  near(a.today, a.total);
+  near(a.shifted, a.total);
+  assert.equal(a.wins, 0);
+  near(HEAT_SHARE.reduce((s, v) => s + v, 0), 1, 0.001);
+});
+
+test('old Agile prices are read without VAT, then given today’s', () => {
+  const m = lastTwelve(new Date('2026-12-28T12:00:00Z'))[0];
+  near(readMonth(fakeMonth(m, () => 20), m, 1).rates.base, 20);
+  near(readMonth(fakeMonth(m, () => 20), m, 1.05).rates.base, 21);
+});
+
+test('months when the clocks change are read in full, and gaps are refused', () => {
+  const [, , , march, , , , , , , october] = lastTwelve(new Date('2026-12-28T12:00:00Z'));
+  for (const [m, count] of [[march, 1486], [october, 1490]]) {
+    const rows = fakeMonth(m, () => 20);
+    assert.equal(rows.length, count);
+    near(readMonth(rows, m).rates.base, 20);
+    assert.equal(readMonth(rows.slice(100), m), null);
+    near(readMonth([...rows, ...rows], m).rates.heat, 20); // repeats don't count twice
+  }
+});
+
+test('moving peak use saves money, and cars and storage heaters get the cheap hours', () => {
+  const price = slot => (slot >= 32 && slot < 38 ? 50 : slot < 14 ? 10 : 20);
+  const { months } = agileYear(price);
+  const { rates } = months[1];
+  assert.ok(rates.shifted < rates.base);
+  assert.ok(rates.ev < rates.heat);
+  near(rates.stored, 10.71, 0.01); // 13 half hours at 10p and one at 20p
+  // By hand: half the peak share of the day moves from 50p to 10p.
+  const share = DAY_SHAPE.slice(16, 19).reduce((s, v) => s + v, 0) / DAY_SHAPE.reduce((s, v) => s + v, 0);
+  near(rates.base - rates.shifted, share * 0.5 * 40);
+  assert.equal(months[1].top, 50);
+});
+
+test('Agile against today’s tariff, month by month', () => {
+  const agile = agileYear(() => 20);
+  agile.months[11] = { ...agile.months[11], rates: { base: 40, shifted: 40, heat: 40, ev: 40, stored: 40 } };
+  const offer = flatOffer(28, 40);
+  const usage = { parts: { base: 2700, heat: 0, ev: 0 } };
+  const a = compareAgile(agile, usage, offer);
+  assert.equal(a.wins, 11);
+  assert.equal(a.dearest, a.months[11]);
+  near(a.today, costOf(offer, { ...usage, gas: 0 }).electricity);
+  near(a.months.reduce((s, m) => s + m.agile, 0), a.total);
+  // Electric heating lands in winter, so a dear November costs a heated home more than an even spread would.
+  const heated = compareAgile(agile, { parts: { base: 0, heat: 3000, ev: 0 } }, offer);
+  near(heated.months[11].agile, (3000 * HEAT_SHARE[10] * 40 + 40 * 30) / 100);
 });

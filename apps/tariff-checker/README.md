@@ -71,6 +71,8 @@ The names are `street`, `detached`, `semi`, `end`, `mid`, `bungalow`, `flats` an
 | What | Source | Changes |
 |---|---|---|
 | Prices | Octopus, E.ON Next and EDF price feeds, fetched live | Constantly |
+| A year of Agile | Octopus price feed, fetched live when someone scrolls near that section (`js/agile.js`) | Moves on by itself each month |
+| When heating happens | Met Office Central England Temperature, 1991 to 2020 | Never |
 | British Gas and Fuse | A quote the reader types in, then the official feed | See above |
 | Similar homes | DESNZ NEED 2026, in `projects/tariff-checker/data/` | Yearly. Download the new tables, then run `tools/build-usage-data.py` |
 | Grant rules | GOV.UK, gov.wales and mygov.scot, in `js/grants.js` | Often. Re-read each link, then change `CHECKED` |
@@ -86,4 +88,7 @@ Only the Octopus feed is documented. E.ON Next and EDF run on the same platform 
 - When a home uses electricity through the day was read by eye from Figure 40 of the SERL Statistical Report, volume 2.
 - A time-of-day tariff has to win by £60 a year before it beats a simple one, unless the home has an electric car or heat pump.
 - Yearly costs assume today's prices hold for 12 months.
+- Agile is never ranked, because nobody knows its next price. The page looks back over the last 12 full months instead, and compares that with today's price for the top tariff.
+- Agile's old prices are read without VAT and given today's rate, because home energy went from 5% to zero in September 2026.
+- On Agile, 90% of car charging lands in the day's cheapest four hours, and storage heaters fill up from 12:30am to 7:30am. "Moving" evening use means half of what's used from 4pm to 7pm goes to the cheapest six other hours.
 - ECO4 is left out because it closes on 31 December 2026.

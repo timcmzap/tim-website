@@ -277,6 +277,27 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .aside { margin: 20px 0 0; font-size: 0.95rem; max-width: 68ch; }
 .aside a { color: var(--go); font-weight: 500; }
 
+.agile { margin-top: 56px; scroll-margin-top: 104px; }
+.agile > p { max-width: 62ch; }
+.agile__wait { min-height: 60vh; }
+.agile__verdict { margin-top: 20px; }
+.agile__verdict strong { font-size: 1.1rem; line-height: 1.5; }
+.agile .agile__facts { margin: 8px 0 0; border-top: 1px solid var(--line); }
+.agile__links { margin: 18px 0 0; }
+.months { margin: 28px 0; }
+.months figcaption { margin-bottom: 14px; font-weight: 600; }
+.months__plot, .months__axis { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.months__plot { height: 150px; border-bottom: 1px solid var(--line); }
+.months__plot span { position: relative; display: flex; align-items: flex-end; }
+.months__plot i { width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--ink) 24%, transparent); transition: height 0.3s var(--ease); }
+.months__plot i.cheap { background: var(--elec); }
+.months__plot b { position: absolute; left: -3px; right: -3px; height: 2px; background: var(--ink); transition: bottom 0.3s var(--ease); }
+.months__axis { margin: 6px 0 14px; font-size: 0.82rem; color: var(--ink-2); text-align: center; }
+.key .dear { background: color-mix(in srgb, var(--ink) 24%, transparent); }
+.key .line { height: 2px; width: 18px; border-radius: 0; background: var(--ink); }
+.months__all summary { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 0; cursor: pointer; font-weight: 500; list-style: none; }
+.months__all .rates { margin-top: 8px; }
+
 .grants { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px 56px; align-items: start; margin-top: 88px; padding-top: 56px; border-top: 1px solid var(--line); }
 .grants__ask form { display: grid; gap: 26px; margin-top: 26px; }
 #ask-tenure .pick { flex: 1 1 auto; }

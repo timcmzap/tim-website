@@ -5,6 +5,7 @@ import { house, lightStreet } from './houses.js';
 import { bedroomsFrom, estimateUsage, loadUsageTable, withBill } from './usage.js';
 import { checkRate, loadTariffs, quoteOffer, rankTariffs } from './tariffs.js';
 import { CHECKED, findGrants } from './grants.js';
+import { compareAgile, loadAgile } from './agile.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -342,6 +343,7 @@ function update({ announce = false } = {}) {
   drawAnswer(ranked, use);
   drawUsage(use);
   drawList(ranked, use);
+  drawAgile(ranked, use);
   drawMethod(use);
   if (announce && !state.quoting) drawQuotes();
   if (announce && ranked?.best) $('#live').textContent = `Updated. ${fullName(ranked.best)} looks cheapest at ${gbp(ranked.best.cost.total)} a year.`;
@@ -488,10 +490,106 @@ function drawList(r, use) {
       <details class="row"${state.open.has(o.id) ? ' open' : ''} data-id="${esc(o.id)}"><summary><span class="row__name"><strong>${esc(o.name)}</strong><small>${o.quote ? 'Your quote' : esc(o.supplier)} · ${lasts(o)}</small></span><span class="row__cost"><strong>${gbp(o.cost.total)}</strong><small>${r.cap ? diff(o) : 'a year'}</small></span>${icon.down}</summary>
         <div class="row__more">${o.electricity.slots ? dayStrip(o) : ''}${rates(o, gas)}${o.gasName && gas ? `<p class="terms">Electricity only. Gas is priced on ${esc(o.gasName)}.</p>` : ''}${o.note ? `<p class="terms">${esc(o.note)}</p>` : ''}${o.url ? outLink(o.url, `See it at ${esc(o.supplier)}`) : ''}</div></details>`)).join('')}</div>
     ${rows.length > visible.length ? `<button class="more" type="button" id="show-all">Show all ${rows.filter(o => !o.cap).length}</button>` : ''}
-    <p class="aside">${missingText()}Octopus Agile and Tracker aren’t here because their prices change every day. If you’re with Octopus, my other tool <a href="https://agilecompare.com/" target="_blank" rel="noopener">Agile Compare</a> prices them on your own meter readings.</p>`;
+    <p class="aside">${missingText()}Octopus Agile and Tracker aren’t in this list because their prices keep changing. I’ve looked at <a href="#agile" data-jump>Agile over the last year</a> separately.</p>`;
 }
 const joinWords = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 const missingText = () => (state.tariffs.missing.length ? `<strong>I couldn’t get prices from ${joinWords(state.tariffs.missing)} just now</strong>, so there may be something cheaper. ` : '');
+
+/* ---------- Octopus Agile, over the last year ---------- */
+
+/* A year of half hours is a lot to fetch for someone who never scrolls this
+ * far, so the prices wait until the section is close. One fetch per region. */
+const agilePrices = new Map();
+function getAgile() {
+  const { zone } = state.place;
+  if (!agilePrices.has(zone)) {
+    const entry = { data: null, failed: false };
+    agilePrices.set(zone, entry);
+    loadAgile(zone, state.tariffs.offers.find(o => o.vat)?.vat ?? 1)
+      .then(data => { entry.data = data; }, () => { entry.failed = true; })
+      .then(() => { if (state.place?.zone === zone && state.tariffs) drawAgile(rank(usage()), usage()); });
+  }
+  return agilePrices.get(zone);
+}
+let agileNear = false;
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => {
+    agileNear = e.isIntersecting;
+    if (agileNear && state.home && state.tariffs) drawAgile(rank(usage()), usage());
+  }, { rootMargin: '600px 0px' }).observe($('#agile'));
+} else agileNear = true;
+
+const monthName = d => new Date(+d + 864e5).toLocaleDateString('en-GB', { month: 'long', timeZone: 'Europe/London' });
+
+function drawAgile(r, use) {
+  const el = $('#agile');
+  el.hidden = !r?.best;
+  if (el.hidden) { el.innerHTML = ''; return; }
+  const head = '<h2 id="agile-h">What about Octopus Agile?</h2>';
+  if (!state.smart) { el.innerHTML = `${head}<p>You’d need a smart meter. Agile charges a different price every half hour, and an older meter can’t record that.</p>`; return; }
+
+  const known = agilePrices.get(state.place.zone);
+  const { data, failed } = known || (agileNear ? getAgile() : {});
+  const intro = '<p>Agile’s price changes every half hour, so I can’t rank it with the others. What I can do is look back and work out what it would have cost your home.</p>';
+  if (failed) { el.innerHTML = `${head}${intro}<p>I couldn’t get last year’s prices from Octopus just now. <button class="textlink" type="button" id="agile-retry">Try again</button></p>`; return; }
+  if (!data) { el.innerHTML = `${head}${intro}<p class="agile__wait">Adding up a year of prices…</p>`; return; }
+
+  const { best } = r;
+  const storage = state.home.heating === 'storage';
+  const a = compareAgile(data, use, best, { storage });
+  const cap = r.cap?.electricity;
+  const name = esc(best.name);
+  const span = `${monthYear(+a.months[0].from + 864e5)} to ${monthYear(+a.months.at(-1).from + 864e5)}`;
+  const gap = Math.round(a.today) - Math.round(a.total);
+  const last = a.months.at(-1);
+  const lastGap = Math.round(last.today) - Math.round(last.agile);
+  const moved = Math.round(a.total) - Math.round(a.shifted);
+  const max = Math.max(a.total, a.today, cap || 0);
+  const bar = (label, cost, cls = '') => `
+    <div class="bar ${cls}"><span class="bar__label">${label}</span><span class="bar__sum">${gbp(cost)}</span><span class="bar__track"><i class="elec" style="width:${(cost / max) * 100}%"></i></span></div>`;
+  const verdict = Math.abs(gap) < 20 ? `Over the year, Agile would have cost about the same as ${name}.`
+    : `Over the year, Agile would have been ${gbp(Math.abs(gap))} ${gap > 0 ? 'cheaper' : 'dearer'} than ${name}.`;
+  const turned = lastGap && Math.sign(lastGap) !== (Math.abs(gap) < 20 ? 0 : Math.sign(gap));
+  const lately = lastGap ? ` ${turned ? 'But in' : 'In'} ${monthName(last.from)}${turned ? '' : ' alone'} it would have cost you ${gbp(Math.abs(lastGap))} ${lastGap > 0 ? 'less' : 'more'}.` : '';
+
+  el.innerHTML = `${head}${intro}
+    <div class="bars">
+      ${bar(`Agile, ${span}`, a.total)}
+      ${bar(`${name}, at today’s price`, a.today)}
+      ${cap && !best.standard ? bar('Price cap, at today’s price', cap, 'bar--cap') : ''}
+    </div>
+    <p class="agile__verdict"><strong>${verdict}${lately}</strong></p>
+    ${agileMonths(a, name)}
+    <dl class="facts agile__facts">
+      <div><dt>Cheapest month</dt><dd>${monthName(a.cheapest.from)}, ${gbp(a.cheapest.agile)}</dd></div>
+      <div><dt>Dearest month</dt><dd>${monthName(a.dearest.from)}, ${gbp(a.dearest.agile)}</dd></div>
+      <div><dt>Months when Agile was cheaper</dt><dd>${a.wins} of 12</dd></div>
+      <div><dt>Dearest half hour</dt><dd>${Math.round(a.top)}p per kWh</dd></div>
+      ${moved > 0 ? `<div><dt>If you’d moved half of your 4pm to 7pm use to cheaper hours</dt><dd>${gbp(moved)} less a year</dd></div>` : ''}
+    </dl>
+    <p class="terms">This is electricity only${use.gas > 0 ? ', and you’d keep your gas on another tariff' : ''}. It sets last year’s Agile prices against today’s price for ${name}, so it’s a guide to how Agile behaves, not a forecast.</p>
+    <p class="agile__links">${outLink('https://octopus.energy/smart/agile/', 'See Agile at Octopus Energy')}</p>
+    <p class="aside">Already on Agile? My other tool, <a href="https://agilecompare.com/" target="_blank" rel="noopener">Agile Compare</a>, uses your own meter readings.</p>`;
+}
+
+/* Twelve bars, with a line across each for the tariff on sale today. */
+function agileMonths(a, name) {
+  const max = Math.max(...a.months.flatMap(m => [m.agile, m.today]));
+  const cheaper = m => Math.round(m.agile) < Math.round(m.today);
+  return `<figure class="months"><figcaption>Your electricity on Agile, month by month</figcaption>
+    <div class="months__plot" aria-hidden="true">${a.months.map(m => `<span><i class="${cheaper(m) ? 'cheap' : ''}" style="height:${(Math.max(m.agile, 0) / max) * 100}%"></i><b style="bottom:${(m.today / max) * 100}%"></b></span>`).join('')}</div>
+    <div class="months__axis" aria-hidden="true">${a.months.map(m => `<span>${monthName(m.from).slice(0, 3)}</span>`).join('')}</div>
+    <p class="key" aria-hidden="true"><span><i class="elec"></i>Agile was cheaper</span><span><i class="dear"></i>Agile was no cheaper</span><span><i class="line"></i>${name} at today’s price</span></p>
+    <details class="months__all" data-id="agile-months"${state.open.has('agile-months') ? ' open' : ''}><summary>See the numbers${icon.down}</summary>
+      <table class="rates"><thead><tr><th scope="col"><span class="sr">Month</span></th><th scope="col">Agile</th><th scope="col">${name}</th></tr></thead>
+        <tbody>${a.months.map(m => `<tr><th scope="row">${monthYear(+m.from + 864e5)}</th><td>${gbp(m.agile)}</td><td>${gbp(m.today)}</td></tr>`).join('')}</tbody></table></details></figure>`;
+}
+$('#agile').addEventListener('click', e => {
+  if (e.target.id !== 'agile-retry') return;
+  agilePrices.delete(state.place.zone);
+  getAgile();
+  drawAgile(rank(usage()), usage());
+});
 
 /* ---------- Quotes from suppliers I can't read ---------- */
 
@@ -626,6 +724,7 @@ function drawMethod(use) {
       ${h.heating === 'communal' ? '<p>Shared heating is usually billed by your building, so this is only your electricity.</p>' : ''}` : ''}
     <h3>The prices</h3><p>These are the rates each supplier publishes for your area for ${longDate(t.at)}, about when a switch would go through. I’ve assumed they hold for a year. A variable tariff can go up or down in that time.</p>
     <p>Octopus, E.ON Next and EDF publish their prices openly, so I fetch those. ${toAdd().length ? `${joinWords(toAdd().map(s => s.short))} ${toAdd().length > 1 ? 'don’t' : 'doesn’t'} yet, so I need you to copy in their rates. From 18 February 2027 every supplier has to publish electricity prices in one shared format, and I plan to use that.` : 'British Gas and Fuse come from the shared format every electricity supplier now has to publish.'} OVO, ScottishPower and the rest aren’t here, so have a look at them too.</p>
+    <h3>Octopus Agile</h3><p>I take every half-hourly price Agile charged in your area over the last 12 full months and apply it to the same yearly use. VAT is at today’s rate throughout, because it changed during the year. Everyday use is spread evenly over the year, and electric heating follows how cold each month usually is.${state.people.ev ? ' For the car, I’ve assumed at least 90% is charged in the cheapest four hours of each day.' : ''}${h.heating === 'storage' ? ' I’ve assumed your storage heaters charge between 12:30am and 7:30am.' : ''}</p>
     <h3>Your details</h3><p>I don’t store your postcode, address or answers. <a class="link" href="privacy.html">More on privacy</a>. To look things up, your postcode goes to postcodes.io and Octopus’s open data${h.fromEpc ? ', and to the government’s certificate register' : ''}.</p>
     <h3>Sources</h3><ul>
       <li>${outLink('https://www.gov.uk/government/collections/national-energy-efficiency-data-need-framework', 'Metered use by type of home, DESNZ')}</li>
@@ -674,6 +773,7 @@ $('#grant-questions').addEventListener('change', e => {
   drawGrants();
 });
 $('#list').addEventListener('click', e => {
+  if (e.target.closest('[data-jump]')) { e.preventDefault(); $('#agile').scrollIntoView({ block: 'start' }); return; } // the address bar holds the view
   if (e.target.id !== 'show-all') return;
   const next = document.querySelectorAll('#list .row').length;
   state.showAll = true;
@@ -681,10 +781,12 @@ $('#list').addEventListener('click', e => {
   const row = document.querySelectorAll('#list .row')[next - 1];
   (row?.querySelector('summary') || row)?.focus?.();
 });
-$('#list').addEventListener('toggle', e => {
-  const { id } = e.target.dataset;
-  if (id) state.open[e.target.open ? 'add' : 'delete'](id);
-}, true);
+for (const part of ['#list', '#agile']) {
+  $(part).addEventListener('toggle', e => {
+    const { id } = e.target.dataset;
+    if (id) state.open[e.target.open ? 'add' : 'delete'](id);
+  }, true);
+}
 document.addEventListener('click', async e => {
   if (e.target.id === 'edit-home') {
     const h = state.home;
