@@ -58,6 +58,14 @@ export const T = {
       return [lerp(mortar[0] * mk, pal[0] * k, m), lerp(mortar[1] * mk, pal[1] * k, m), lerp(mortar[2] * mk, pal[2] * k, m), m * 0.7 + n * 0.3];
     }, 2.2, [1.8, 1.8]);
   },
+  /** Painted concrete blocks, 440 x 215 mm with 10 mm joints under the same paint. */
+  block(c: number[]) {
+    return fill(1024, 1024, (u, w) => {
+      const r = Math.floor(w * 8), bx = u * 4 + (r % 2 ? 0.5 : 0), b = Math.floor(bx) % 4, fx = bx - Math.floor(bx), fy = w * 8 - r, e = Math.min(Math.min(fx, 1 - fx) * 450, Math.min(fy, 1 - fy) * 225);
+      const n = fbm(u * 150, w * 150, 3, 5, 150), g = fbm(u * 5, w * 5, 4, 8, 5), m = smooth(3, 8.5, e + (n - 0.5) * 2);
+      return [...tint(c, (0.9 + 0.1 * m) * (0.95 + 0.05 * hash2(b, r, 4)) * (0.94 + g * 0.1) * (0.97 + n * 0.06)), m * 0.75 + n * 0.3] as never;
+    }, 2.4, [1.8, 1.8]);
+  },
   /** Overlapping roof covering: tiles or slates, one course every `gauge` metres. */
   roof(pal: number[][], tileW: number, gauge: number, curve: number) {
     const cols = 12, rows = 16, N = 512;

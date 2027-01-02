@@ -22,6 +22,7 @@ Last reviewed: **2026-12-27** (one topic added 2027-01-02)
 | How often gas sets the price | `merit-order` | Kept in words ("very often", "much higher"). The only official figure found was for 2017. | A current NESO, DESNZ or Ofgem figure, with its year |
 | Faults cleared in about a tenth of a second | `substation` | General engineering knowledge | A Grid Code or National Grid reference |
 | G98 / G99 description | `behind-the-meter` | General knowledge; the linked source is Ofgem's RIIO-ED2 page | ENA engineering recommendations |
+| How the half-hourly meter is wired, sealed and tested; readings sent automatically | `behind-the-meter` | General metering knowledge. Size, display, import/export registers and 30-minute storage follow a manufacturer's brochure for a common British meter (Elster A1700). The meter shown is an unbranded example and every number on it is made up. | Elexon Codes of Practice 3, 5 and 10 |
 | Triads ended for the main TNUoS charge in April 2023, and what remains for the locational part | `tnuos` | Ofgem's Targeted Charging Review covers the first half | CUSC Section 14 |
 | The digester needs feeding every day and runs day and night; spare heat improves the economics | `anaerobic-digestion` | General engineering knowledge. Plant counts, gas use and methane content come from the linked briefing; the 35–40% efficiency is DUKES 2026 chapter 6, for renewable fuels generally | An operator or ADBA reference |
 | Battery duration of one to two hours | `storage` | Commonly reported | A NESO or DESNZ fleet figure |

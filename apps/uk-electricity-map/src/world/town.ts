@@ -10,7 +10,7 @@ import { rng } from './rng';
 import { lampPost } from './subs';
 import type { Vegetation } from './veg';
 
-export type Open = { x: number; y: number; w: number; h: number; kind: 'win' | 'door' | 'shop' | 'garage' | 'roller'; tint?: string; lit?: boolean };
+export type Open = { x: number; y: number; w: number; h: number; kind: 'win' | 'door' | 'shop' | 'garage' | 'roller' | 'hole'; tint?: string; lit?: boolean };
 /** A wall in the plane z=0 facing +z, `w` wide about x=0, with holes cut out. */
 export function wall(k: Kit, mat: THREE.Material, w: number, h: number, open: Open[] = [], o: { tint?: string; gable?: number; sill?: boolean; frame?: string; depth?: number } = {}) {
   const m = k.m, D = o.depth ?? 0.11, xs = new Set([-w / 2, w / 2]), ys = new Set([0, h]); for (const q of open) { xs.add(q.x - q.w / 2); xs.add(q.x + q.w / 2); ys.add(q.y); ys.add(q.y + q.h); }
@@ -21,6 +21,7 @@ export function wall(k: Kit, mat: THREE.Material, w: number, h: number, open: Op
   for (const q of open) {
     const a = q.x - q.w / 2, b = q.x + q.w / 2, c = q.y, d = q.y + q.h;
     k.B.add(mat, faces([[v(a, c, 0), v(a, c, -D), v(a, d, -D), v(a, d, 0)], [v(b, c, -D), v(b, c, 0), v(b, d, 0), v(b, d, -D)], [v(a, d, -D), v(b, d, -D), v(b, d, 0), v(a, d, 0)]]), T);
+    if (q.kind === 'hole') continue;
     if (q.kind === 'win' || q.kind === 'shop') {
       const fr = o.frame ?? '#eeeeea', t = q.kind === 'shop' ? 0.07 : 0.06, z = -D; const bar = (x0: number, y0: number, x1: number, y1: number, dz = 0) => k.B.add(m.paint, box(x1 - x0, y1 - y0, 0.07, (x0 + x1) / 2, y0, z + 0.02 + dz), col(fr));
       k.B.add(q.lit ? m.windowLit : m.window, faces([[v(a, c, z), v(b, c, z), v(b, d, z), v(a, d, z)]])); bar(a, c, b, c + t); bar(a, d - t, b, d); bar(a, c, a + t, d); bar(b - t, c, b, d);

@@ -11,6 +11,7 @@ import { transformer, kiosk, lampPost } from './subs';
 import { PADS } from './plan';
 import { rng } from './rng';
 import { T } from './textures';
+import { WINDOW } from './meterroom';
 
 export type Anchors = { roof: THREE.Vector3; meter: THREE.Vector3; intake: THREE.Vector3; battery: THREE.Vector3; ev: THREE.Vector3; office: THREE.Vector3 };
 
@@ -21,10 +22,10 @@ function unit(k: Kit, u: Unit, seed: number) {
     // Front elevation (+z): office glazing at one end, roller doors along the rest.
     const F: Open[] = [], ow = u.office ?? 14, n = u.dock ?? 3, x0 = -w / 2 + ow + 4, span = w / 2 - 3 - x0; for (let i = 0; i < n; i++) F.push({ x: x0 + (span * (i + 0.5)) / n, y: 0.02, w: Math.min(4.8, span / n - 1.6), h: 5.2, kind: 'roller', tint: '#c3c9cb' }); for (let i = 0; i < n; i++) if (i % 2 === 0) F.push({ x: x0 + (span * (i + 0.5)) / n + Math.min(4.8, span / n - 1.6) / 2 + 0.75, y: 0.05, w: 0.95, h: 2.1, kind: 'door', tint: u.trim });
     const S: Open[] = [{ x: d * 0.3, y: 0.05, w: 0.95, h: 2.1, kind: 'door', tint: u.trim }];
-    shell(k, m.clad, w, d, h, F, [{ x: -w * 0.3, y: 0.05, w: 0.95, h: 2.1, kind: 'door', tint: u.trim }], S, S, { tint: u.c, depth: 0.16, sill: false });
+    shell(k, m.clad, w, d, h, F, [{ x: -w * 0.3, y: 0.05, w: 0.95, h: 2.1, kind: 'door', tint: u.trim }], S, u.sign ? [...S, { x: WINDOW.z - u.z, y: WINDOW.y, w: WINDOW.w, h: WINDOW.h, kind: 'hole' }] : S, { tint: u.c, depth: 0.16, sill: false });
     // Brick dado (split around the doors), corner trims, parapet, downpipes.
     const cuts = F.map((q) => [q.x - q.w / 2 - 0.05, q.x + q.w / 2 + 0.05]).sort((a, b) => a[0] - b[0]); let a = -w / 2 + ow; for (const [c, e] of [...cuts, [w / 2, w / 2]]) { if (c > a + 0.1) k.box(m.brickRed, c - a, 2.2, 0.16, (a + c) / 2, 0, d / 2 + 0.06); a = Math.max(a, e); }
-    k.box(m.brickRed, w, 2.2, 0.16, 0, 0, -d / 2 - 0.06); for (const s of [-1, 1]) { k.box(m.brickRed, 0.16, 2.2, d * 0.78, s * (w / 2 + 0.06), 0, s * d * -0.11); for (const q of [-1, 1]) k.box(m.clad, 0.42, h + 0.5, 0.42, s * (w / 2 - 0.12), 0, q * (d / 2 - 0.12), u.trim); }
+    k.box(m.brickRed, w, 2.2, 0.16, 0, 0, -d / 2 - 0.06); for (const s of [-1, 1]) { const X = s * (w / 2 + 0.06), C = s * d * -0.11, a = C - d * 0.39, b = C + d * 0.39, c = u.z - WINDOW.z; if (u.sign && s > 0) for (const [p, q, t] of [[a, c - WINDOW.w / 2, 2.2], [c - WINDOW.w / 2, c + WINDOW.w / 2, WINDOW.y], [c + WINDOW.w / 2, b, 2.2]]) k.box(m.brickRed, 0.16, t, q - p, X, 0, (p + q) / 2); else k.box(m.brickRed, 0.16, 2.2, d * 0.78, X, 0, C); for (const q of [-1, 1]) k.box(m.clad, 0.42, h + 0.5, 0.42, s * (w / 2 - 0.12), 0, q * (d / 2 - 0.12), u.trim); }
     for (const s of [-1, 1]) { k.box(m.clad, w + 0.3, 1.0, 0.24, 0, h - 0.35, s * (d / 2 + 0.05), u.trim); k.box(m.clad, 0.24, 1.0, d + 0.3, s * (w / 2 + 0.05), h - 0.35, 0, u.trim); for (let i = 1; i < 5; i++) k.rod(m.galv, v(-w / 2 + (w * i) / 5, 0, s * (d / 2 + 0.2)), v(-w / 2 + (w * i) / 5, h - 0.4, s * (d / 2 + 0.2)), 0.06, 7, '#8f989b'); }
     // Low-pitch roof in one or more spans behind the parapet, with rooflights.
     const sp = u.bays, sw = d / sp, rise = sw * 0.052; for (let i = 0; i < sp; i++) { const z = -d / 2 + sw * (i + 0.5), y = h - 0.25; k.B.add(m.clad, faces([[v(-w / 2, y, z + sw / 2), v(w / 2, y, z + sw / 2), v(w / 2, y + rise, z), v(-w / 2, y + rise, z)], [v(w / 2, y, z - sw / 2), v(-w / 2, y, z - sw / 2), v(-w / 2, y + rise, z), v(w / 2, y + rise, z)]]), col('#a9afb1')); k.box(m.clad, w - 0.4, 0.05, 0.5, 0, y + rise, z, '#8f9698');

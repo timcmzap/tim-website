@@ -17,7 +17,8 @@ export class Post {
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private scene2 = new THREE.Scene(); private cam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mAo: THREE.ShaderMaterial; private mBlur: THREE.ShaderMaterial; private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mOut: THREE.ShaderMaterial;
   private mGlow: THREE.ShaderMaterial; private one: THREE.WebGLRenderTarget;
-  exposure = 1; glow = 0.05; focusTint = 0; aoOn: boolean;
+  /** Contact shading looks this far, as a share of its outdoor distance. */
+  reach = 1; exposure = 1; glow = 0.05; focusTint = 0; aoOn: boolean;
   constructor(private gl: THREE.WebGLRenderer, private hi: boolean) {
     this.aoOn = hi; const hf = THREE.HalfFloatType, mk = (o: object) => new THREE.WebGLRenderTarget(4, 4, { type: hf, depthBuffer: false, ...o });
     this.rt = mk({ depthBuffer: true, samples: hi ? 4 : 2 }); this.rt.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);
@@ -63,7 +64,7 @@ export class Post {
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, t: number) {
     const gl = this.gl, u = (m: THREE.ShaderMaterial) => m.uniforms; const s = gl.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y);
     gl.setRenderTarget(this.rt); gl.render(scene, cam); gl.shadowMap.needsUpdate = false;
-    if (this.aoOn) { u(this.mAo).tD.value = this.rt.depthTexture; u(this.mAo).uP.value = cam.projectionMatrix; u(this.mAo).uI.value = cam.projectionMatrixInverse; u(this.mAo).uPx.value.set(1 / s.x, 1 / s.y); this.pass(this.mAo, this.ao); u(this.mBlur).tA.value = this.ao.texture; u(this.mBlur).tD.value = this.rt.depthTexture; u(this.mBlur).uPx.value.set(2 / s.x, 2 / s.y); u(this.mBlur).uN.value = cam.near; u(this.mBlur).uF.value = cam.far; this.pass(this.mBlur, this.ao2); }
+    if (this.aoOn) { u(this.mAo).tD.value = this.rt.depthTexture; u(this.mAo).uR.value = 3 * this.reach; u(this.mAo).uP.value = cam.projectionMatrix; u(this.mAo).uI.value = cam.projectionMatrixInverse; u(this.mAo).uPx.value.set(1 / s.x, 1 / s.y); this.pass(this.mAo, this.ao); u(this.mBlur).tA.value = this.ao.texture; u(this.mBlur).tD.value = this.rt.depthTexture; u(this.mBlur).uPx.value.set(2 / s.x, 2 / s.y); u(this.mBlur).uN.value = cam.near; u(this.mBlur).uF.value = cam.far; this.pass(this.mBlur, this.ao2); }
     const tmp = this.up; if (!this.hi) { u(this.mGlow).tA.value = this.rt.texture; this.pass(this.mGlow, this.one); } else {
     let src: THREE.Texture = this.rt.texture, sw = s.x, sh = s.y; this.mips.forEach((m, i) => { u(this.mDown).tA.value = src; u(this.mDown).uPx.value.set(1 / sw, 1 / sh); u(this.mDown).uFirst.value = i ? 0 : 1; this.pass(this.mDown, m); src = m.texture; sw = m.width; sh = m.height; });
     // Collapse back up into the first glow level.

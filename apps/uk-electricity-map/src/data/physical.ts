@@ -473,20 +473,22 @@ export const physical: ContentNode[] = [
     id: 'behind-the-meter',
     mode: 'physical',
     stop: 15,
-    title: 'Behind the meter: solar, battery and charging',
-    short: 'Behind the meter',
-    tag: 'Rooftop solar, battery, EV',
-    view: { pos: [5130, 48, 190], target: [5225, 2, 325], fov: 45 },
+    title: 'The half-hourly meter, and what sits behind it',
+    short: 'Half-hourly meter',
+    tag: 'Solar, battery and EV behind it',
+    view: { pos: [5174.8, 1.575, 337.83], target: [5174.915, 1.512, 337.13], fov: 42, inside: true },
     pin: [5215, 45, 322],
     facts: [
+      { k: 'Readings', v: '48 a day, one every half hour' },
+      { k: 'Counts', v: 'Import and export, separately' },
       { k: 'Solar', v: 'Cuts daytime import' },
       { k: 'Battery', v: 'Moves import to cheaper hours' },
       { k: 'EV charging', v: 'Adds load, often at peak' },
     ],
     summary:
-      'Past the meter the customer decides. Panels on the roof supply the building first and export what is left. A battery stores midday surplus or cheap overnight power for the late afternoon. Vehicle chargers do the opposite and add load that can be larger than the building’s own. The limit on all of it is the connection. A site with 400 kVA agreed cannot plug in ten rapid chargers just because there is room in the car park. Either the connection grows, which means asking the network operator, or a control system shares what there is between the building, the battery and the vehicles. That second route is usually faster and often cheaper.',
+      'Everything on this map ends at a box the size of a shoebox lid. It adds up what the building takes from the grid and what it sends back, stores both for every half hour and passes the readings on by itself. The bill is built from those numbers. Past the meter the customer decides, which is what the three switches beside it are for. Solar panels supply the building first and export what is left. A battery stores midday surplus or cheap overnight power for the late afternoon. Vehicle chargers add load that can be larger than the building’s own. All of it has to fit within the connection. When it doesn’t, either the connection grows or a control system shares out what there is, which is usually faster and often cheaper.',
     deeper:
-      'Generation that runs alongside the grid needs the network operator’s approval, under engineering recommendations G98 for the smallest units and G99 for the rest. The rules make sure it disconnects safely in a fault. It also means solar without extra switchgear shuts down in a power cut. Keeping a building running through an outage takes a battery and inverter designed to run as an island.',
+      'At 11 kV the full current never goes near the meter. Transformers out in the intake make a small, accurate copy, and thin wires carry that in to the terminals. The seals show whether anyone has opened the covers, and the block underneath lets an engineer test the meter without switching the site off. Solar and batteries need the network operator’s approval too, under engineering recommendations G98 for the smallest units and G99 for the rest. Solar without extra switchgear shuts down in a power cut. Keeping the building running takes a battery and inverter designed to run as an island.',
     jargon: [
       { term: 'Self-consumption', plain: 'The share of on-site generation used on site.' },
       { term: 'G99', plain: 'The engineering standard for connecting generation in parallel with a distribution network.' },

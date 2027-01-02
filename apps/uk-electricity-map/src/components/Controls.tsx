@@ -54,7 +54,8 @@ function BillBar() {
 
 /** Whatever explains the colours on screen. */
 export function Key() {
-  const { mode, lens } = useStore();
+  const { mode, lens, activeId } = useStore();
+  if (nodeById(activeId)?.view.inside) return null; // no lines to explain indoors
   if (mode === 'commercial' && lens === 'money') return <BillBar />;
   const rows = mode === 'physical' ? Object.values(VOLTAGES) : Object.values(TIES);
   return (
