@@ -3,26 +3,26 @@
 
 /* Where each part is on each picture, as a percentage across and down. */
 const SPOTS = {
-  Detached: { roof: [41, 34], walls: [17, 63], windows: [64, 56], heating: [64, 74], floor: [20, 86] },
-  'Semi detached': { roof: [29, 37], walls: [21, 60], windows: [42, 59], heating: [42, 78], floor: [12, 86] },
-  'End terrace': { roof: [76, 37], walls: [90, 61], windows: [63.5, 57], heating: [77, 79], floor: [63, 84] },
-  'Mid terrace': { roof: [48, 39], walls: [64, 68], windows: [45, 59], heating: [59, 78], floor: [45, 85] },
-  Bungalow: { roof: [42, 54], walls: [14, 73], windows: [65, 75], heating: [32, 76], floor: [15.5, 84] },
-  'Purpose built flat': { roof: [44, 21], walls: [11, 59], windows: [51, 36], heating: [68, 84], floor: [13, 88] },
-  'Converted flat': { roof: [39, 25], walls: [27, 35], windows: [59, 57], heating: [47, 75], floor: [30, 88] },
+  Detached: { roof: [41, 34], walls: [17, 63], windows: [64, 56], heating: [64, 74], floor: [20, 86], heatpump: [13.8, 81.1] },
+  'Semi detached': { roof: [29, 37], walls: [21, 60], windows: [42, 59], heating: [42, 78], floor: [12, 86], heatpump: [8.9, 81.7] },
+  'End terrace': { roof: [76, 37], walls: [90, 61], windows: [63.5, 57], heating: [77, 79], floor: [63, 84], heatpump: [70.7, 85.4] },
+  'Mid terrace': { roof: [48, 39], walls: [64, 68], windows: [45, 59], heating: [59, 78], floor: [45, 85], heatpump: [61.7, 83.5] },
+  Bungalow: { roof: [42, 54], walls: [14, 73], windows: [65, 75], heating: [32, 76], floor: [15.5, 84], heatpump: [11.1, 80.4] },
+  'Purpose built flat': { roof: [44, 21], walls: [11, 59], windows: [51, 36], heating: [68, 84], floor: [13, 88], heatpump: [9, 86.3] },
+  'Converted flat': { roof: [39, 25], walls: [27, 35], windows: [59, 57], heating: [47, 75], floor: [30, 88], heatpump: [26.8, 84.3] },
 };
 const BELOW = ['heating', 'floor'];
 export const canPoint = part => part in SPOTS.Detached;
 
-/* pins: [{ part, label, value, rating, tap }]. Labels sit in a row above the
+/* pins: [{ part, at, label, value, rating, tap }]. `at` points the line somewhere other than the part's usual spot. Labels sit in a row above the
  * house and a row below it, so they never cover it. */
 export function drawPins(stage, type, pins) {
   const spots = SPOTS[type] || SPOTS['Semi detached'];
   const row = below => pins.filter(p => spots[p.part] && BELOW.includes(p.part) === below)
-    .sort((a, b) => spots[a.part][0] - spots[b.part][0]) // left to right, so the lines don't cross
+    .sort((a, b) => spots[a.at || a.part][0] - spots[b.at || b.part][0]) // left to right, so the lines don't cross
     .map(p => {
       const inside = `<small>${p.rating ? `<i class="rate rate--${p.rating}"></i>` : ''}${p.label}</small><strong>${p.value}</strong>`;
-      return p.tap ? `<button type="button" class="pin" data-pin="${p.part}">${inside}</button>` : `<span class="pin" data-pin="${p.part}">${inside}</span>`;
+      return p.tap ? `<button type="button" class="pin" data-pin="${p.part}" data-at="${p.at || p.part}">${inside}</button>` : `<span class="pin" data-pin="${p.part}" data-at="${p.at || p.part}">${inside}</span>`;
     }).join('');
   stage.querySelector('.pins--top').innerHTML = row(false);
   stage.querySelector('.pins--foot').innerHTML = row(true);
@@ -32,7 +32,7 @@ export function drawPins(stage, type, pins) {
     const svg = stage.querySelector('.stage__lines');
     svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
     svg.innerHTML = [...stage.querySelectorAll('.pin')].map(el => {
-      const [px, py] = spots[el.dataset.pin], b = el.getBoundingClientRect();
+      const [px, py] = spots[el.dataset.at], b = el.getBoundingClientRect();
       const x = pic.left - box.left + (px / 100) * pic.width, y = pic.top - box.top + (py / 100) * pic.height;
       const from = Math.min(Math.max(x, b.left - box.left + 16), b.right - box.left - 16); // straight down where it can be
       const top = BELOW.includes(el.dataset.pin) ? b.top - box.top : b.bottom - box.top;

@@ -165,6 +165,11 @@
 @keyframes lights { from { opacity: 0; } }
 .pick .house img.on { display: none; }
 html:not([data-theme="dark"]) .pick:has(:checked) .house img.by-day.on, [data-theme="dark"] .pick:has(:checked) .house img.by-dusk.on { display: block; animation: lights 0.35s var(--ease); }
+/* A heat pump, a car, panels or a battery, laid over the house when someone ticks it */
+.addition { position: absolute; inset: 0; transition: opacity 0.35s var(--ease); }
+.addition.gone { opacity: 0; }
+.addition img { opacity: 0; transition: opacity 0.45s var(--ease); }
+.addition img.ready { opacity: 1; }
 .go--wide { justify-self: start; min-width: 240px; }
 
 /* Joined-up options, for short questions */

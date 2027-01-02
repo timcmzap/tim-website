@@ -46,6 +46,7 @@ vec3 skyDusk(vec3 d){
 }
 
 /* ---------- Surfaces ---------- */
+float shine=1.; // how mirror-like the surface gets seen edge-on. Solar glass is coated to stop it
 struct Surf { vec3 c; float rough; float f0; float metal; vec3 n; vec3 e; float leaf; float coat; int type; int flag; };
 vec4 M(int id, int k){ return texelFetch(matTex, ivec2(k,id), 0); }
 vec3 tangent(vec3 n){ return abs(n.y) > .75 ? vec3(1,0,0) : normalize(cross(vec3(0,1,0), n)); }
@@ -71,7 +72,7 @@ void weather(vec3 p, vec3 n, float amt, inout Surf s){
 }
 Surf surf(int id, vec3 p, vec3 n, float sd){
   vec4 a=M(id,0), b=M(id,1), c=M(id,2), e=M(id,3); Surf s; s.type=int(a.w+.5); s.flag=int(c.w+.5);
-  s.c=a.rgb; s.rough=b.w; s.f0=c.x; s.metal=c.y; s.n=n; s.e=vec3(0); s.leaf=0.; s.coat=0.;
+  s.c=a.rgb; s.rough=b.w; s.f0=c.x; s.metal=c.y; s.n=n; s.e=vec3(0); s.leaf=0.; s.coat=0.; shine=1.;
   float bump=c.z; vec3 T=tangent(n), V=cross(n,T);
   if(s.type==1){ brick(p,n,e.w,a.rgb,b.rgb,e.rgb,bump,s); weather(p,n,.8,s); }
   else if(s.type==2){ // painted render
@@ -104,7 +105,7 @@ Surf surf(int id, vec3 p, vec3 n, float sd){
   else if(s.type==15){ // stone and concrete
     float g=fbm(p*8.); s.c=mix(a.rgb,b.rgb,g)*(.80+.36*vn(p*130.)); s.n=normalize(n+(T*(vn(p*70.)-.5)+V*(vn(p*70.+3.)-.5))*bump); weather(p,n,.55,s); }
   else if(s.type==16){ // solar cells; seeds carry the panel, faces are laid out by the model
-    float g=vn(p*20.); s.c=mix(a.rgb,b.rgb,fract(sd*9.7))*(.9+.2*g); }
+    shine=.2; float g=vn(p*20.); s.c=mix(a.rgb,b.rgb,fract(sd*9.7))*(.9+.2*g); }
   else if(s.type==17){ // car paint
     s.coat=1.; float fl=pow(1.-abs(n.y),2.); s.c*=.92+.08*fl; }
   else if(s.type==19){ // ashlar, dressed blocks
@@ -131,7 +132,7 @@ float vis(vec3 o, vec3 d, float maxT){
 }
 void basis(vec3 n, out vec3 t, out vec3 b){ float s=n.z>=0.?1.:-1.; float a=-1./(s+n.z), c=n.x*n.y*a; t=vec3(1.+s*n.x*n.x*a, s*c, -s*n.x); b=vec3(c, s+n.y*n.y*a, -n.y); }
 vec3 cosDir(vec3 n, vec2 r){ vec3 t,b; basis(n,t,b); float q=sqrt(r.x), f=6.2831853*r.y; return normalize(t*q*cos(f)+b*q*sin(f)+n*sqrt(max(0.,1.-r.x))); }
-vec3 F(vec3 f0, float c){ return f0+(1.-f0)*pow(clamp(1.-c,0.,1.),5.); }
+vec3 F(vec3 f0, float c){ return f0+(shine-f0)*pow(clamp(1.-c,0.,1.),5.); }
 float D(float nh, float a){ float a2=a*a, d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
 float Vis(float nl, float nv, float a){ float a2=a*a; return .5/max(1e-5, nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2)); }
 vec3 shade(Surf s, vec3 v, vec3 l){
@@ -220,18 +221,20 @@ export class Tracer {
     u.focus.value = focus; u.frame.value.set(...frame);
   }
 
-  async render({ w, h, spp, tile = 768, onTile }) {
+  /* Small tiles, checked after every pass: one long job can make the graphics chip reset, which hits every open app. */
+  async render({ w, h, spp, tile = 288, box, onTile }) {
     const { gl, renderer } = this, u = this.quad.material.uniforms;
     u.full.value.set(w, h);
     for (let y = 0; y < h; y += tile) for (let x = 0; x < w; x += tile) {
       const tw = Math.min(tile, w - x), th = Math.min(tile, h - y);
+      if (box && (x >= box[2] || x + tw <= box[0] || y >= box[3] || y + th <= box[1])) continue;
       const rt = new THREE.WebGLRenderTarget(tw, th, { count: 4, type: THREE.FloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
       renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear();
       u.origin.value.set(x, y);
       const probe = new Float32Array(4);
       for (let s = 0; s < spp; s++) {
         u.pass.value = s + 1; renderer.render(this.scene, this.cam);
-        if (s % 4 === 3 || s === spp - 1) { gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, probe); await new Promise(r => setTimeout(r, 0)); renderer.setRenderTarget(rt); }
+        { gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, probe); await new Promise(r => setTimeout(r, 0)); renderer.setRenderTarget(rt); }
       }
       const out = new Float32Array(tw * th * 4 * 4);
       for (let k = 0; k < 4; k++) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, tw, th, gl.RGBA, gl.FLOAT, out.subarray(k * tw * th * 4, (k + 1) * tw * th * 4)); }

@@ -66,6 +66,24 @@ python3 apps/tariff-checker/render/finish.py page /tmp/homes projects/tariff-che
 
 The names are `street`, `detached`, `semi`, `end`, `mid`, `bungalow`, `flats` and `converted`. For a quick look, use a low `spp` and `finish.py look /tmp/homes semi`.
 
+### Solar panels, batteries, heat pumps and cars
+
+When someone says they have one, it appears on their house. `render/extras.js` has the models and where each stands on each home. Each is traced in place with the same light as the house, then saved as a see-through layer, `{name}-{day|dusk}-{solar|battery|heatpump|ev}.webp`, so any mix can sit over the plain picture. Keep them from overlapping each other.
+
+Trace the plain home and the additions, then turn them into layers. `only` skips the parts of the picture that don't change.
+
+```bash
+node apps/tariff-checker/render/render.mjs /tmp/homes '[["semi",{"spp":220}],["semi",{"spp":220,"add":["ev"],"only":true,"as":"semi-ev"}]]'
+```
+
+```bash
+python3 apps/tariff-checker/render/finish.py add /tmp/homes projects/tariff-checker semi
+```
+
+The last command wants all four additions. If you change a home or its camera, redo its layers too. Don't run this alongside other heavy graphics work, as the chip can reset and take other apps' windows with it.
+
+### Labels
+
 The big picture on the result page is `{name}-{day|dusk}-on-big.webp`. The labels point at spots listed in `SPOTS` in `js/hub.js`, so check those if you change a building or the camera.
 
 ## Where the numbers come from

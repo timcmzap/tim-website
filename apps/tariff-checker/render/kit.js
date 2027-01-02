@@ -7,7 +7,9 @@ const len = a => Math.hypot(...a), norm = a => { const l = len(a) || 1; return [
 export const V = { sub, add, cross, len, norm, mix, mix3 };
 
 export class Kit {
-  constructor(seed = 1) { this.cap = 1 << 20; this.P = new Float32Array(this.cap * 3); this.N = new Float32Array(this.cap * 4); this.n = 0; this.M = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]; this.s = seed >>> 0; this.lamps = []; this.muted = false; this.marks = []; this.q = 1; }
+  constructor(seed = 1) { this.cap = 1 << 20; this.P = new Float32Array(this.cap * 3); this.N = new Float32Array(this.cap * 4); this.n = 0; this.M = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]; this.s = seed >>> 0; this.lamps = []; this.muted = false; this.marks = []; this.parts = {}; this.q = 1; }
+  /* Names what fn draws, so a picture can be made without it: see `hide` in extras.js. */
+  part(name, fn) { const a = this.n; fn(); (this.parts[name] ||= []).push([a, this.n]); }
   mark(x, y, w, h, z = -0.05) { if (!this.muted) this.marks.push([this.pt([x, y, z]), this.pt([x + w, y + h, z])]); }
   rnd() { this.s = (this.s + 0x6d2b79f5) | 0; let t = Math.imul(this.s ^ (this.s >>> 15), 1 | this.s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   pick(a) { return a[Math.floor(this.rnd() * a.length)]; }

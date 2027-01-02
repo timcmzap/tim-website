@@ -19,6 +19,27 @@ export function bigHouse(type) {
   return `<span class="house">${['day', 'dusk'].map(when => `<img class="by-${when}" src="img/${name}-${when}-on-big.webp" width="1080" height="810" alt="" loading="lazy" decoding="async" />`).join('')}</span>`;
 }
 
+/* What someone says they have, put on the big house. Each is a see-through picture the same size as the
+ * house, so any mix can sit on top of it. They're listed back to front, and only fetched when needed. */
+export const ADDITIONS = ['solar', 'battery', 'heatpump', 'ev'];
+export function dressHouse(stage, type, have) {
+  const name = FILES[type] || 'semi', box = stage.querySelector('.house');
+  if (!box) return;
+  for (const item of ADDITIONS) {
+    let layer = box.querySelector(`[data-item="${item}"]`);
+    if (!layer && have[item]) {
+      layer = document.createElement('span');
+      layer.className = 'addition';
+      layer.dataset.item = item;
+      layer.innerHTML = ['day', 'dusk'].map(when => `<img class="by-${when}" src="img/${name}-${when}-${item}.webp" width="1080" height="810" alt="" loading="lazy" decoding="async" />`).join('');
+      for (const im of layer.children) im.addEventListener('load', () => im.classList.add('ready'), { once: true });
+      const next = ADDITIONS.slice(ADDITIONS.indexOf(item) + 1).map(i => box.querySelector(`[data-item="${i}"]`)).find(Boolean);
+      box.insertBefore(layer, next || null);
+    }
+    layer?.classList.toggle('gone', !have[item]);
+  }
+}
+
 /* The street's lights come on window by window, and flicker while a postcode is being looked up. */
 export function lightStreet(wrap) {
   const strip = wrap.querySelector('.street'), canvas = wrap.querySelector('canvas'), ctx = canvas.getContext('2d');

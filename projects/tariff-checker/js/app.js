@@ -1,7 +1,7 @@
 /* The page: which view is showing, what we know so far, and what to draw.
  * The sums live in usage.js, tariffs.js and grants.js. */
 import { EPC_ENDPOINT } from './config.js';
-import { bigHouse, house, lightStreet } from './houses.js';
+import { bigHouse, dressHouse, house, lightStreet } from './houses.js';
 import { canPoint, drawPins, pager } from './hub.js';
 import { partOf, payback } from './savings.js';
 import { bedroomsFrom, estimateUsage, loadUsageTable, withBill, EV_MILES } from './usage.js';
@@ -38,7 +38,7 @@ const HEATING_NAMES = {
 
 const fresh = () => ({
   place: null, homes: [], address: null, home: null, table: null, tariffs: null,
-  people: { adults: null, ev: false, miles: EV_MILES }, smartcharge: null, solar: false, smart: true, bill: null,
+  people: { adults: null, ev: false, miles: EV_MILES }, smartcharge: null, solar: false, battery: false, smart: true, bill: null,
   you: { tenure: null, benefits: null, lowIncome: null, pension: null },
   open: new Set(), showAll: false, editing: false, quotes: {}, quoting: null, asking: 0,
 });
@@ -301,7 +301,8 @@ const usage = () => {
 function drawResult() {
   const h = state.home;
   $('#where').innerHTML = `${esc(state.address || state.place.postcode).replace(state.place.postcode, state.place.postcode.replace(' ', '&nbsp;'))} <button type="button" class="textlink" id="change">Change</button>`;
-  $('#stage-home').innerHTML = bigHouse(h.type);
+  const pic = $('#stage-home');
+  if (pic.dataset.type !== h.type) { pic.dataset.type = h.type; pic.innerHTML = bigHouse(h.type); } // the same home keeps its picture
   $('#home-questions').innerHTML = `
       ${choices('adults', 'Adults at home', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5+']], { cls: 'ask--seg', value: state.people.adults })}
       ${choices('smart', 'Smart meter, or happy to get one', [['yes', 'Yes'], ['no', 'No']], { cls: 'ask--seg', value: state.smart ? 'yes' : 'no' })}`;
@@ -350,6 +351,8 @@ function drawStage() {
     },
     grants: () => grants().open.filter(g => GRANT_PART[g.id]).slice(0, 3).map(g => ({ part: GRANT_PART[g.id][0], label: GRANT_PART[g.id][1], value: g.amount, tap: true })),
   }[panels.now]().filter(Boolean);
+  dressHouse($('#stage-home'), h.type, { solar: state.solar, battery: state.battery, heatpump: h.heating === 'heatpump', ev: state.people.ev });
+  if (h.heating === 'heatpump') for (const p of pins) if (p.part === 'heating') p.at = 'heatpump';
   const seen = new Set();
   drawPins($('#stage'), h.type, pins.filter(p => !seen.has(p.part) && seen.add(p.part)));
 }
@@ -381,7 +384,7 @@ $('#strip').addEventListener('click', e => {
   tr.nextElementSibling.hidden = !open;
 });
 
-/* ---------- What's at home: a heat pump, a car, solar ---------- */
+/* ---------- What's at home: a heat pump, a car, solar, a battery ---------- */
 
 function drawSetup() {
   const h = state.home;
@@ -389,7 +392,7 @@ function drawSetup() {
   $('#setup').innerHTML = `
     <fieldset class="ask setup__have"><legend>Got any of these?</legend>
       ${setupHint(h)}
-      <div class="ask__options">${tick('heatpump', 'Heat pump', h.heating === 'heatpump')}${tick('ev', 'Electric car', state.people.ev)}${tick('solar', 'Solar and battery', state.solar)}</div>
+      <div class="ask__options">${tick('heatpump', 'Heat pump', h.heating === 'heatpump')}${tick('ev', 'Electric car', state.people.ev)}${tick('solar', 'Solar panels', state.solar)}${tick('battery', 'Battery', state.battery)}</div>
     </fieldset>
     <div class="setup__car" id="car"${state.people.ev ? '' : ' hidden'}>
       ${choices('miles', 'Miles a year', [[4000, '4,000'], [7000, '7,000'], [10000, '10,000'], [15000, '15,000']], { cls: 'ask--seg', hint: 'Pick the closest. Only count what you charge at home.', value: state.people.miles })}
@@ -402,13 +405,22 @@ const setupHint = h => (h.was ? '<p class="hint">I’ve swapped the heating on y
 $('#setup').addEventListener('submit', e => e.preventDefault());
 $('#setup').addEventListener('change', async e => {
   const { name, value, checked } = e.target;
+  if (e.target.type === 'checkbox' && checked) showHouse(e.target.closest('label'));
   if (name === 'heatpump') return setHeatPump(checked);
   if (name === 'ev') { state.people.ev = checked; $('#car').hidden = !checked; drawGrants(); }
   if (name === 'miles') state.people.miles = Number(value);
   if (name === 'smartcharge') state.smartcharge = value === 'maybe' ? null : value === 'yes';
-  if (name === 'solar') state.solar = checked;
+  if (name === 'solar' || name === 'battery') state[name] = checked;
   update({ announce: true });
 });
+
+/* On a phone the house can be off the top of the screen when you tick something that appears on it.
+ * Ease back up to it, but only as far as the one you tapped stays in view. */
+function showHouse(tapped) {
+  const pic = $('#stage .house').getBoundingClientRect(), tick = tapped.getBoundingClientRect(), nav = document.querySelector('.nav').offsetHeight;
+  const up = Math.min(nav + 8 - pic.top, innerHeight - 20 - tick.bottom);
+  if (up > 8) window.scrollBy({ top: -up, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 
 /* A new heat pump changes the heating, so an old bill no longer applies. */
 async function setHeatPump(on) {
@@ -628,20 +640,22 @@ const UNPRICED = [
   { for: 'ev', smartcharge: true, name: 'ScottishPower EV Optimise', what: 'An add-on that makes your car’s smart charging cheaper, day or night. You can’t have it with EV Saver', url: 'https://www.scottishpower.co.uk/ev-optimise' },
   { for: 'heatpump', name: 'British Gas Heat Power', what: 'Half price from midnight to 7am and 1pm to 4pm', url: 'https://www.britishgas.co.uk/energy/heat-pump-tariff.html' },
   { for: 'heatpump', name: 'ScottishPower Heat Pump Saver', what: 'Cheap from 11am to 4pm', url: 'https://www.scottishpower.co.uk/heat-pump-tariff' },
-  { for: 'solar', name: 'E.ON Next Optimise', what: 'Prices change every half hour, and its app runs your battery around them', url: 'https://www.eonnext.com/tariffs/next-optimise' },
-  { for: 'solar', name: 'Octopus Flux', what: 'Cheap from 2am to 5am, and pays you most for what you send back from 4pm to 7pm', url: 'https://octopus.energy/smart/flux/' },
+  { for: 'battery', name: 'E.ON Next Optimise', what: 'Prices change every half hour, and its app runs your battery around them', url: 'https://www.eonnext.com/tariffs/next-optimise' },
+  { for: 'solar+battery', name: 'Octopus Flux', what: 'For homes with both. Cheap from 2am to 5am, and pays you most for what you send back from 4pm to 7pm', url: 'https://octopus.energy/smart/flux/' },
 ];
 const unpricedRows = kinds => `<ul class="unpriced">${UNPRICED.filter(u => kinds.includes(u.for) && !(u.smartcharge && state.smartcharge === false)).map(u => `<li><span class="row__name"><strong>${u.name}</strong><small>${u.what}</small></span>${outLink(u.url, `See it<span class="sr">: ${u.name}</span>`)}</li>`).join('')}</ul>`;
 
 function drawFit(r) {
-  const heatpump = state.home.heating === 'heatpump', { ev } = state.people;
+  const heatpump = state.home.heating === 'heatpump', { ev } = state.people, { solar, battery } = state;
   const kinds = [heatpump && 'heatpump', ev && 'ev'].filter(Boolean);
-  const names = joinWords([heatpump && 'heat pump', ev && 'electric car', state.solar && 'solar panels'].filter(Boolean));
+  const names = joinWords([heatpump && 'heat pump', ev && 'electric car', solar && 'solar panels', battery && 'battery'].filter(Boolean));
   $('#fold-fit').hidden = !r?.best || !names;
   if (!r?.best || !names) return;
   $('#fold-fit > summary').innerHTML = `More for your ${names}${icon.down}`;
   $('#fit').innerHTML = `${kinds.length ? `<p>I can’t read these prices, so they’re not in the table. They’re worth a quote.</p>${unpricedRows(kinds)}` : ''}
-    ${state.solar ? `<p>My sums assume you buy everything from the grid, so with solar panels and a battery your real bill should be lower. How much lower depends on your roof and your battery. These two are built for it.</p>${unpricedRows(['solar'])}` : ''}`;
+    ${solar || battery ? `<p>${solar
+    ? `My sums assume you buy everything from the grid, so with solar panels your real bill should be lower. ${battery ? 'How much lower depends on your roof and your battery. These two are built for it.' : 'How much lower depends on your roof. Ask about an export tariff too, which pays you for what you send back.'}`
+    : 'My sums don’t include a battery. Yours could fill up when electricity is cheap and run your home when it isn’t, so look for a tariff with cheaper hours. This one is built for it.'}</p>${battery ? unpricedRows(['battery', ...(solar ? ['solar+battery'] : [])]) : ''}` : ''}`;
 }
 
 const VISIBLE = 5;
@@ -911,6 +925,7 @@ function drawGrants() {
 
 const upgrades = () => (state.home.improvements || [])
   .filter(i => state.home.heating !== 'heatpump' || !/heat pump|boiler/i.test(i.name))
+  .filter(i => !state.solar || !/photovoltaic|solar pv|solar panels?\b/i.test(i.name))
   .map(i => ({ ...i, part: partOf(i.name) }));
 
 function drawSavings(r) {

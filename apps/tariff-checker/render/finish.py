@@ -56,6 +56,36 @@ def webp(im, path, w, q=82):  # resize with see-through edges handled properly, 
     ch = [np.asarray(Image.fromarray(p[..., c].astype(np.float32), 'F').resize((w, h), Image.LANCZOS)) for c in range(4)]; p = np.clip(np.stack(ch, -1), 0, 1); p[..., :3] = np.clip(p[..., :3] / np.maximum(p[..., 3:], 1e-3), 0, 1)
     Image.fromarray((p * 255 + .5).astype(np.uint8), 'RGBA').save(path, quality=q, alpha_quality=85, method=6)
 
+ITEMS = ('solar', 'battery', 'heatpump', 'ev')
+
+def blur(x, r):  # a soft box blur, twice
+    for _ in range(2):
+        for ax in (0, 1): x = sum(np.roll(x, i, ax) for i in range(-r, r + 1)) / (2 * r + 1)
+    return x
+
+def layer(base, with_it, box):
+    """What to lay over the plain picture to get the one with something added. Solid where the picture changed,
+    clear where it didn't, and only as dark as the new shadow on the page, which has to stay see-through."""
+    h, w = base.shape[:2]; b, n = base[..., 3:], with_it[..., 3:]; diff = np.abs(with_it[..., :3] - base[..., :3]).max(-1) * (n[..., 0] > .5)
+    near = blur(diff, 2); m = np.clip((near - .012) / .03, 0, 1); m = np.maximum(m, np.clip((diff - .05) / .05, 0, 1)); m = np.clip(blur(m, 1) * 1.5, 0, 1)
+    x0, y0, x1, y1 = box; x, y = np.arange(w), np.arange(h); e = 10.  # fade out at the edge of what was traced, unless that is the picture's edge
+    fx = np.minimum(np.where(x0 > 0, (x - x0) / e, 1), np.where(x1 < w, (x1 - x) / e, 1)); fy = np.minimum(np.where(y0 > 0, (y - y0) / e, 1), np.where(y1 < h, (y1 - y) / e, 1)); f = (np.clip(fx, 0, 1)[None] * np.clip(fy, 0, 1)[:, None])[..., None]
+    solid = (b > .97) & (n > .97); shade = np.clip((n - b) / np.maximum(1 - b, 1e-3), 0, 1); shade = np.where(shade < .012, 0, shade); a = np.where(solid, m[..., None], shade) * f
+    rgb = np.where(solid, with_it[..., :3], (with_it[..., :3] * n - (1 - a) * base[..., :3] * b) / np.maximum(a, 1e-3)); return np.concatenate([np.clip(rgb, 0, 1), a], -1)
+
+def additions(d, n, items=ITEMS):
+    a, _ = load(d, n); a = feather(calm(a))
+    for it in items:
+        c, m = load(d, f'{n}-{it}'); x0, y0, x1, y1 = m['box']; raw, _ = load(d, n); k = np.zeros(c.shape[1:3], bool); k[y0:y1, x0:x1] = True; c = np.where(k[None, ..., None], c, raw); c = feather(calm(c))
+        for when in ('day', 'dusk'): yield it, when, develop(a, when, 1, 5.8), develop(c, when, 1, 5.8), m['box']
+
+if __name__ == '__main__' and sys.argv[1] == 'add':  # python3 finish.py add <dir> <site folder> <name> [...]
+    d, site = sys.argv[2:4]
+    for n in sys.argv[4:]:
+        for it, when, base, full, box in additions(d, n):
+            L = layer(base, full, box); webp(L, f'{site}/img/{n}-{when}-{it}.webp', 1080, 80); back = L[..., :3] * L[..., 3:] + (1 - L[..., 3:]) * base[..., :3] * base[..., 3:]; off = np.abs(back - full[..., :3] * full[..., 3:]).max(-1)
+            print(n, it, when, f'{(L[..., 3] > .02).mean() * 100:.1f}% of the picture, furthest from the real thing: {np.percentile(off, 99.9):.3f}')
+
 if __name__ == '__main__' and sys.argv[1] == 'page':  # python3 finish.py page <dir> <site folder> <name> [...]
     import os; d, site = sys.argv[2:4]; os.makedirs(site + '/img', exist_ok=True)
     for n in sys.argv[4:]:
