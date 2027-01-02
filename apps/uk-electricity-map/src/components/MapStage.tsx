@@ -42,7 +42,7 @@ function Loading({ poster }: { poster: string }) {
 export default function MapStage() {
   const { started, start, startTour, setMode, ready, clean, activeId } = useStore();
   const theme = useTheme(), reducedMotion = useReducedMotion(), { phone, sheet } = useLayout();
-  const [webgl, setWebgl] = useState(true), [failed, setFailed] = useState(false), [open, setOpen] = useState(false), [reading, setReading] = useState(false), [run, setRun] = useState(0), wrap = useRef<HTMLDivElement>(null), built = useRef(0);
+  const [webgl, setWebgl] = useState(true), [failed, setFailed] = useState(false), [open, setOpen] = useState(false), [reading, setReading] = useState(false), [hint, setHint] = useState<Mode | null>(null), [run, setRun] = useState(0), wrap = useRef<HTMLDivElement>(null), built = useRef(0);
   const poster = theme === 'dark' ? posterDark : posterLight, live = started && !failed, over = live && phone && open, shown = live && (!phone || open);
   useEffect(() => setWebgl(hasWebGL()), []);
   useEffect(() => { if (ready) built.current = performance.now(); }, [ready]);
@@ -78,28 +78,27 @@ export default function MapStage() {
       {!shown && (
         <div className="uem-poster">
           <img className="uem-poster__art" src={poster} width={1920} height={1080} alt="Rendered view of pylons crossing farmland, with a power station and an offshore wind farm on the horizon" />
-          <div className="uem-poster__cta">
-            {ok ? (
-              <>
-                <h2>{started ? 'Go back into the map' : 'Choose a layer to start with'}</h2>
-                <div className="uem-poster__choices">
-                  {ORDER.map((m) => (
-                    <button key={m} className="uem-choice" onClick={() => go(m)}><strong>{layers[m].title}</strong><span>{layers[m].blurb}</span></button>
-                  ))}
-                </div>
-                <p className="uem-poster__alt">You can switch at any time.</p>
-              </>
-            ) : (
-              <>
-                <h2>{failed ? 'The 3D map stopped working' : 'This browser cannot show the 3D map'}</h2>
-                <p>{failed ? 'Your device may have run short of graphics memory.' : 'It needs WebGL, which is unavailable or switched off. Try another browser or device.'}</p>
-                <div className="uem-poster__fix">
-                  {failed && <button className="uem-btn uem-btn--primary" onClick={() => go(useStore.getState().mode)}>Try again</button>}
-                  <button className="uem-btn uem-btn--ghost" aria-expanded={reading} onClick={() => setReading(!reading)}>{reading ? 'Hide the text' : 'Prefer to read'}</button>
-                </div>
-              </>
-            )}
-          </div>
+          {ok ? (
+            <div className="uem-poster__pick">
+              <h2 className="uem-sr-only">{started ? 'Go back into the map' : 'Choose a layer to start with'}</h2>
+              {/* Says what each layer is as you point at it. Screen readers get the same words on the button. */}
+              <p aria-hidden="true">{hint ? layers[hint].blurb : started ? 'Go back into the map' : 'Choose a layer to start with'}</p>
+              <div className="uem-poster__choices">
+                {ORDER.map((m) => (
+                  <button key={m} className="uem-choice" onClick={() => go(m)} onPointerEnter={(e) => e.pointerType === 'mouse' && setHint(m)} onPointerLeave={() => setHint(null)} onFocus={() => setHint(m)} onBlur={() => setHint(null)}>{layers[m].title}<span className="uem-sr-only">. {layers[m].blurb}</span></button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="uem-poster__cta">
+              <h2>{failed ? 'The 3D map stopped working' : 'This browser cannot show the 3D map'}</h2>
+              <p>{failed ? 'Your device may have run short of graphics memory.' : 'It needs WebGL, which is unavailable or switched off. Try another browser or device.'}</p>
+              <div className="uem-poster__fix">
+                {failed && <button className="uem-btn uem-btn--primary" onClick={() => go(useStore.getState().mode)}>Try again</button>}
+                <button className="uem-btn uem-btn--ghost" aria-expanded={reading} onClick={() => setReading(!reading)}>{reading ? 'Hide the text' : 'Prefer to read'}</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {live && (

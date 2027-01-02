@@ -35,12 +35,15 @@
 .uem-poster__cta { position: absolute; left: 24px; bottom: 24px; width: min(760px, calc(100% - 48px)); padding: 22px 24px; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.55); }
 .uem-poster__cta h2 { font-family: var(--font-body); font-weight: 700; font-size: 1.3rem; margin-bottom: 14px; }
 .uem-poster__cta p { color: var(--ink-2); margin-bottom: 14px; }
-.uem-poster__choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.uem-choice { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
-.uem-choice:hover { border-color: var(--accent); background: var(--accent-soft); }
-.uem-choice strong { font: 700 1.08rem/1.2 var(--font-body); }
-.uem-choice span { font-size: 0.86rem; line-height: 1.4; color: var(--ink-2); }
-.uem-poster__cta .uem-poster__alt { margin: 14px 0 0; font-size: 0.88rem; }
+/* The way in: three panes of clear glass in the middle of the picture, so the view stays the view. See Glass, below. */
+.uem-poster__pick { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 20px; pointer-events: none; }
+/* This line always falls on the bright sky over the horizon, so it's dark in both themes. */
+.uem-poster__pick p { margin: 0; color: #101316; font: 600 1.06rem/1.35 var(--font-body); text-align: center; text-wrap: balance; text-shadow: 0 0 3px rgba(255, 255, 255, 0.6), 0 0 12px rgba(255, 255, 255, 0.6); }
+.uem-poster__choices { display: flex; gap: 12px; pointer-events: auto; }
+.uem-choice { min-width: 168px; min-height: 60px; padding: 14px 28px; border: 0; border-radius: 999px; background: var(--g-pane); -webkit-backdrop-filter: var(--g-pane-behind); backdrop-filter: var(--g-pane-behind); color: var(--g-ink); font: 700 1.12rem/1.2 var(--font-body); cursor: pointer; box-shadow: inset 0 0 0 1px var(--g-edge), inset 0 1px 0 var(--g-shine), 0 10px 28px -14px rgba(0, 0, 0, 0.45); transition: background 0.2s, transform 0.2s; }
+.uem-choice:hover { background: var(--g-pane-hover); transform: translateY(-1px); }
+.uem-choice:active { transform: none; }
+.uem .uem-choice:focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 5px rgba(16, 19, 22, 0.7); }
 
 .uem-loading { position: absolute; inset: 0; z-index: 20; transition: opacity 0.7s ease, visibility 0s 0.7s; }
 .uem-loading.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -182,12 +185,14 @@
    Controls over the picture are frosted glass: light with dark text by day,
    smoked with white text at dusk. Tints are set so that text keeps 4.5:1
    against the brightest and darkest scenery that can sit behind it. */
-.uem-canvas-wrap {
+.uem-canvas-wrap, .uem-poster {
+  --g-pane: rgba(255, 255, 255, 0.26); --g-pane-hover: rgba(255, 255, 255, 0.46); --g-pane-behind: blur(5px) saturate(1.5) brightness(1.12);
   --g-ink: #101316; --g-tint: rgba(255, 255, 255, 0.4); --g-list: rgba(255, 255, 255, 0.62); --g-hover: rgba(255, 255, 255, 0.35); --g-on: rgba(255, 255, 255, 0.8);
   --g-behind: blur(12px) saturate(1.8) brightness(1.12); --g-edge: rgba(255, 255, 255, 0.55); --g-shine: rgba(255, 255, 255, 0.85);
   --g-go: rgba(16, 19, 22, 0.5); --g-go-hover: rgba(16, 19, 22, 0.66); --g-go-behind: blur(12px) saturate(1.6) brightness(0.6); --g-go-ink: #fff;
 }
-[data-theme='dark'] .uem-canvas-wrap {
+[data-theme='dark'] :is(.uem-canvas-wrap, .uem-poster) {
+  --g-pane: rgba(21, 24, 27, 0.06); --g-pane-hover: rgba(255, 255, 255, 0.2); --g-pane-behind: blur(5px) saturate(1.5) brightness(0.85);
   --g-ink: #fff; --g-tint: rgba(21, 24, 27, 0.12); --g-list: rgba(21, 24, 27, 0.42); --g-hover: rgba(255, 255, 255, 0.12); --g-on: rgba(255, 255, 255, 0.62);
   --g-behind: blur(12px) saturate(1.7) brightness(0.6); --g-edge: rgba(255, 255, 255, 0.26); --g-shine: rgba(255, 255, 255, 0.42);
   --g-go: rgba(255, 255, 255, 0.62); --g-go-hover: rgba(255, 255, 255, 0.78); --g-go-behind: blur(12px) saturate(1.5) brightness(1.1); --g-go-ink: #101316;
@@ -214,6 +219,8 @@
 .is-phone:has(.uem-list) :is(.uem-top, .uem-key, .uem-pin) { visibility: hidden !important; }
 .uem :is(.uem-switch, .uem-lens, .uem-tour, .uem-tools__row, .uem-list) button:focus-visible, .uem :is(.uem-close, .uem-pin, .uem-tourstart):focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 5px rgba(16, 19, 22, 0.7); }
 @media (prefers-reduced-transparency: reduce) {
+  .uem-poster { --g-pane: #e9ebea; --g-pane-hover: #fff; --g-pane-behind: none; }
+  [data-theme='dark'] .uem-poster { --g-pane: #15181b; --g-pane-hover: #20252a; --g-pane-behind: none; }
   .uem-canvas-wrap { --g-tint: #e9ebea; --g-list: #e9ebea; --g-on: #fff; --g-behind: none; --g-go: #15181b; --g-go-behind: none; }
   [data-theme='dark'] .uem-canvas-wrap { --g-tint: var(--p); --g-list: var(--p); --g-on: var(--pi); --g-behind: none; --g-go: #f5f5f5; --g-go-behind: none; }
 }
@@ -231,12 +238,10 @@
   .uem-poster { height: clamp(232px, calc(100svh - 296px), 620px); }
   .uem-poster__cta { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 14px 16px; }
   .uem-poster__cta h2 { font-size: 1.12rem; margin-bottom: 10px; }
-  .uem-choice { min-height: 50px; justify-content: center; align-items: center; background: var(--accent); border-color: transparent; color: var(--on-accent); }
-  .uem-choice:hover { background: var(--accent); }
-  .uem-choice span, .uem-poster__cta .uem-poster__alt { display: none; }
-  .uem-poster__choices { gap: 8px; }
-  .uem-choice { padding: 12px 4px; }
-  .uem-choice strong { font-size: clamp(0.9rem, 4.1vw, 1.05rem); }
+  .uem-poster__pick { gap: 12px; padding: 0 10px; }
+  .uem-poster__pick p { font-size: 1rem; }
+  .uem-poster__choices { gap: 7px; width: 100%; max-width: 420px; }
+  .uem-choice { flex: 1 1 auto; min-width: 0; min-height: 50px; padding: 12px 8px; font-size: clamp(0.92rem, 4.1vw, 1.05rem); }
   .uem-stage__note { padding: 0 8px; }
   .uem-article { padding: 48px 20px 32px; }
   .uem-node { display: block; }
