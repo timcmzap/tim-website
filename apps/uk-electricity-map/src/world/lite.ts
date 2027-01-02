@@ -45,14 +45,20 @@ export class Lite {
     const cells = new Map<number, number[]>(), low = new Map<number, number[]>(), at = (k: number) => (I ? I[k] : k);
     for (let t = 0; t < all; t += 3) { const a = at(t) * 3, b = at(t + 1) * 3, c = at(t + 2) * 3, x = (P[a] + P[b] + P[c]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3, key = Math.floor((x + 40000) / cell) * 4096 + Math.floor((z + 40000) / cell), M = t < full ? cells : low, L = M.get(key); if (L) L.push(t); else M.set(key, [t]); }
     const thickness = (t: number) => {
-      const a = at(t) * 3, b = at(t + 1) * 3, c = at(t + 2) * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], wx = vx - ux, wy = vy - uy, wz = vz - uz;
-      return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, wx * wx + wy * wy + wz * wz, 1e-9));
+      const a = at(t) * 3, b = at(t + 1) * 3, c = at(t + 2) * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], wx = vx - ux, wy = vy - uy, wz = vz - uz, px = uy * vz - uz * vy, py = uz * vx - ux * vz, pz = ux * vy - uy * vx;
+      return Math.sqrt((px * px + py * py + pz * pz) / Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, wx * wx + wy * wy + wz * wz, 1e-9));
     };
     for (const [key, list] of cells) {
-      const n = list.length; let order = list, thick = new Float32Array(0);
-      if (sort) { const h = Float32Array.from(list, thickness), by = Array.from({ length: n }, (_, i) => i).sort((p, q) => h[q] - h[p]); order = by.map((i) => list[i]); thick = Float32Array.from(by, (i) => h[i]); }
-      const extra = low.get(key) ?? [], idx = new Uint32Array((n + extra.length) * 3), box = new THREE.Box3(), p = new THREE.Vector3(); let w = 0;
-      for (const L of [order, extra]) for (const t of L) for (let k = 0; k < 3; k++) { const i = at(t + k); idx[w++] = i; box.expandByPoint(p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); }
+      const n = list.length; let order: ArrayLike<number> = list, thick = new Float32Array(0);
+      if (sort) {
+        // Thickest first, near enough: dropped into 512 bins by size, each marked with its thickest member, so nothing is ever let go too soon.
+        const B = 512, bin = new Uint16Array(n), count = new Uint32Array(B + 1), most = new Float32Array(B), to = new Uint32Array(n); thick = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const h = thickness(list[i]), k = h < 1e-4 ? B - 1 : Math.min(B - 1, Math.max(0, Math.floor((6 - Math.log2(h)) * 26))); bin[i] = k; count[k + 1]++; if (h > most[k]) most[k] = h; }
+        for (let k = 0; k < B; k++) count[k + 1] += count[k]; for (let i = 0; i < n; i++) { const j = count[bin[i]]++; to[j] = list[i]; thick[j] = most[bin[i]]; } order = to;
+      }
+      const extra = low.get(key) ?? [], idx = new Uint32Array((n + extra.length) * 3); let w = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (const L of [order, extra]) for (let e = 0; e < L.length; e++) for (let k = 0; k < 3; k++) { const i = at(L[e] + k), j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2]; idx[w++] = i; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      const box = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
       const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(new THREE.BufferAttribute(idx, 1)); q.boundingBox = box; q.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       if (ground) { q.userData = { full: n * 3, half: extra.length * 3, low: false }; q.setDrawRange(0, n * 3); }
       const o = new THREE.Mesh(q, m.material); o.name = m.name; o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.renderOrder = m.renderOrder; o.matrixAutoUpdate = false; o.matrix.copy(m.matrix); m.parent!.add(o); o.updateMatrixWorld(true);

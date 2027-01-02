@@ -13,7 +13,7 @@ import { v, rod, type V3 } from './gfx';
 import { T } from './textures';
 import { std, inAir } from './patch';
 import type { Mats } from './materials';
-import { ground, heights, GRID, reserved, cleared, PADS, coast, L400, NORTH, NUC, L132, SOLAR } from './plan';
+import { ground, heights, GRID, reserved, cleared, LATE, PADS, coast, L400, NORTH, NUC, L132, SOLAR } from './plan';
 import { inside, EXTENT, type Land } from './land';
 import type { Quality } from './world';
 
@@ -93,7 +93,7 @@ export class Vegetation {
   }
 
   private key = (x: number, z: number) => Math.floor((x + 2000) / 120) * 1000 + Math.floor((z + 6000) / 120);
-  add(x: number, z: number, k: number, s: number, r: () => number) { const rot = r() * 6.28; if (cleared(x, z, 5)) return; const i = this.trees.length; this.trees.push({ x, z, y: ground(x, z) - 0.1, k, s, rot }); const c = this.key(x, z), l = this.cells.get(c); if (l) l.push(i); else this.cells.set(c, [i]); }
+  add(x: number, z: number, k: number, s: number, r: () => number, own = false) { const rot = r() * 6.28; if (!own && cleared(x, z, 5)) return; const i = this.trees.length; this.trees.push({ x, z, y: ground(x, z) - 0.1, k, s, rot }); const c = this.key(x, z), l = this.cells.get(c); if (l) l.push(i); else this.cells.set(c, [i]); }
 
   plant(keep: (x: number, z: number) => boolean) {
     const r = rng(77), hi = this.quality === 'high';
@@ -120,11 +120,11 @@ export class Vegetation {
     for (let i = 0; i < 260; i++) { const t = i / 260, W = SOLAR.w / 2 + 9, D = SOLAR.d / 2 + 9, q = t * 4, e = q % 1, [x, z] = q < 1 ? [-W + 2 * W * e, -D] : q < 2 ? [W, -D + 2 * D * e] : q < 3 ? [W - 2 * W * e, D] : [-W, D - 2 * D * e]; if (!this.land.roadSet(SOLAR.x + x, SOLAR.z + z)) this.add(SOLAR.x + x + r() * 2, SOLAR.z + z + r() * 2, 2, 0.42 + r() * 0.2, r); }
   }
 
-  /** Thin out the hedges on the digester's field, then screen the plant with its own planting. */
+  /** Thin out the hedges on the later sites, then screen the digester plant with its own planting. */
   private digesterField() {
     const p = PADS.ad, q = rng(4108), out: typeof this.hedgeSegs = [];
     for (const h of this.hedgeSegs) {
-      if (Math.min(h.a[0], h.b[0]) > p.x + 200 || Math.max(h.a[0], h.b[0]) < p.x - 200 || Math.min(h.a[1], h.b[1]) > p.z + 150 || Math.max(h.a[1], h.b[1]) < p.z - 150) { out.push(h); continue; }
+      if (!LATE.some((id) => { const q = PADS[id]; return !(Math.min(h.a[0], h.b[0]) > q.x + 200 || Math.max(h.a[0], h.b[0]) < q.x - 200 || Math.min(h.a[1], h.b[1]) > q.z + 150 || Math.max(h.a[1], h.b[1]) < q.z - 150); })) { out.push(h); continue; }
       const n = Math.ceil(h.L / 2), at = (i: number): [number, number] => [h.a[0] + ((h.b[0] - h.a[0]) * i) / n, h.a[1] + ((h.b[1] - h.a[1]) * i) / n]; let s = -1;
       for (let i = 0; i <= n; i++) { const [x, z] = at(i), ok = !cleared(x, z, 4); if (ok && s < 0) s = i; if ((!ok || i === n) && s >= 0) { const e = ok ? i : i - 1; if (e - s > 2) out.push({ ...h, a: at(s), b: at(e), L: ((e - s) * h.L) / n }); s = -1; } }
     }

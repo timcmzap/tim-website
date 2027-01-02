@@ -61,7 +61,7 @@ export function Key() {
     <div className="uem-key uem-ui">
       <ul>{rows.map((r) => <li key={r.label}><i style={{ background: r.color }} />{r.label}</li>)}</ul>
       {mode === 'physical' && <p>Pulses show which way power is flowing. Dashed lines are buried or under the sea.</p>}
-      {mode === 'data' && <p>Pulses show which way the numbers travel. The data hall stands in for computers in many places.</p>}
+      {mode === 'data' && <p>Pulses show which way the numbers travel. They go to a data company first, then to Elexon.</p>}
     </div>
   );
 }

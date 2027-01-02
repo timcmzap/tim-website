@@ -115,7 +115,7 @@ export function makeLand(res: number): Land {
     for (const [cx, w, s] of [[g, rd.w + 5, '#717f49'], [g, rd.w + 1.6, '#7f7c62'], [k, rd.w + 5, 'rgb(150,0,0)'], [k, rd.w + 0.8 + (rd.pave ? 3.8 : 0), 'rgb(240,0,0)']] as [CanvasRenderingContext2D, number, string][]) {
       cx.strokeStyle = s; cx.lineWidth = w; cx.lineJoin = 'round'; cx.beginPath(); c.forEach((p, i) => (i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y))); cx.stroke();
     }
-    if (rd.id !== 'a-ad') for (const p of c) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) cells.add(key(p.x + i * 7, p.y + j * 7));
+    if (rd.id !== 'a-ad' && rd.id !== 'a-campus') for (const p of c) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) cells.add(key(p.x + i * 7, p.y + j * 7));
   }
 
   const map = new THREE.CanvasTexture(cc); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter;

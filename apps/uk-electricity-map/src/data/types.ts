@@ -26,8 +26,8 @@ export type ContentNode = {
   tag?: string;
   /** Position on this layer's guided tour, if it has one. */
   stop?: number;
-  /** Camera and target in metres. Heights are above local ground (or sea level). `inside` keeps the camera in the room, and is how far back it may go. */
-  view: { pos: Vec3; target: Vec3; fov?: number; inside?: number };
+  /** Camera and target in metres. Heights are above local ground (or sea level). `inside` keeps the camera in the room, and is how far back it may go. `swing` is how far you can look round from there, in radians either way. */
+  view: { pos: Vec3; target: Vec3; fov?: number; inside?: number; swing?: number };
   /** Marker position: x, height above ground, z. A stalk drops to the ground from it. */
   pin: Vec3;
   /** Headline numbers, shown as a small table above the text. */

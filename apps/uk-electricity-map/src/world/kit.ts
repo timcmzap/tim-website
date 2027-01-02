@@ -18,7 +18,7 @@ export class Kit {
     this.B.at(p, rot, fn); this.stack.pop(); this.M.mat = pm; this.W.mat = pw;
   }
   world(p: V3) { return p.clone().applyMatrix4(this.stack[this.stack.length - 1]); }
-  box(mat: THREE.Material, w: number, h: number, d: number, x = 0, y = 0, z = 0, c?: string) { this.B.add(mat, box(w, h, d, x, y, z), c ? col(c) : undefined); }
+  box(mat: THREE.Material, w: number, h: number, d: number, x = 0, y = 0, z = 0, c?: string) { this.B.box(mat, w, h, d, x, y, z, c ? col(c) : undefined); }
   cyl(mat: THREE.Material, rt: number, rb: number, h: number, x = 0, y = 0, z = 0, seg = 16, c?: string) { this.B.add(mat, cyl(rt, rb, h, seg, x, y, z), c ? col(c) : undefined); }
   rod(mat: THREE.Material, a: V3, b: V3, r: number, seg = 8, c?: string) { this.B.add(mat, rod(a, b, r, seg), c ? col(c) : undefined); }
   slab(mat: THREE.Material, w: number, d: number, x = 0, y = 0.03, z = 0, c?: string) { if (mat === this.m.concrete && Math.min(w, d) > 20) mat = this.m.slab; if (Math.min(w, d) > 3) this.feet.push({ hard: mat !== this.m.gravel, p: [v(x - w / 2, 0, z - d / 2), v(x + w / 2, 0, z - d / 2), v(x + w / 2, 0, z + d / 2), v(x - w / 2, 0, z + d / 2)].map((q) => this.world(q)) }); this.B.add(mat, faces([[v(x - w / 2, y, z + d / 2), v(x + w / 2, y, z + d / 2), v(x + w / 2, y, z - d / 2), v(x - w / 2, y, z - d / 2)]]), c ? col(c) : undefined); }

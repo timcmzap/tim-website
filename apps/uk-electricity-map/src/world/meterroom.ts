@@ -1,6 +1,7 @@
 /**
  * The meter room, inside the customer's building: a half-hourly meter on its
- * board, with the switches for solar, battery and chargers beside it.
+ * board, with the switches for solar, battery and chargers beside it. The Data
+ * tour starts outside its door, and an engineer is on a visit at stop 2.
  *
  * The meter is an unbranded example of the usual British type: 279 x 170 x
  * 81 mm, a two-line display, optical port and sealed covers. Numbers on the
@@ -12,13 +13,17 @@ import { Kit, v, col, faces } from './kit';
 import { wall } from './town';
 import { indoorMat, lamps } from './indoors';
 import { T } from './textures';
+import { std } from './patch';
+import { HUE, lockup, mark, sign } from './brand';
+import { folk } from './folk';
 import { PADS } from './plan';
 
 const X = 5174.93, Z = 337.1, Y = PADS.estate.y;
 /** Room limits relative to the floor under the meter: x, height, z. */
 const A = { x0: -1.73, x1: 2.6, h: 2.8, d: 4.4 };
-/** The opening in the outside wall, measured along z. */
-export const WINDOW = { z: 338.6, w: 1.8, y: 1.0, h: 1.2 };
+/** Openings in the outside wall, measured along z: the door the tour comes in by, and a window. */
+export const DOOR = { z: 338.9, w: 0.98, h: 2.12 };
+export const WINDOW = { z: 340.72, w: 1.1, y: 1.0, h: 1.2 };
 
 /** Ceiling light and window glow. Set by the theme. */
 export const indoor = lamps(v(X + 0.75, Y + 2.62, Z + 1.7), v(X + A.x0 + 0.1, Y + 1.7, Z + 1.5));
@@ -29,7 +34,7 @@ const DOTS: Record<string, string> = { ' ': '0000000000', '.': '0060600000', ':'
 /** What the display steps through: one line of label, one of figures, sixteen characters each. */
 const PAGES: [string, string][] = [['IMPORT TOTAL', '4821736.4 kWh'], ['LAST HALF HOUR', '92.5 kWh'], ['EXPORT TOTAL', '186204.7 kWh'], ['MAX DEMAND', '312 kVA']];
 
-export function meterRoom(k: Kit) {
+export function meterRoom(k: Kit, low: boolean) {
   const W = T.block([236, 233, 224]), C = T.concrete([170, 168, 162]);
   const m = {
     wall: mat('inWall', { map: W.map, normalMap: W.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.82 }), floor: mat('inFloor', { map: C.map, normalMap: C.normalMap, roughness: 0.6 }),
@@ -52,13 +57,16 @@ export function meterRoom(k: Kit) {
     /* ---- the room ---- */
     const { x0, x1, h, d } = A, mid = (x0 + x1) / 2, L = x1 - x0;
     k.at(v(mid, 0, 0), 0, () => wall(k, m.wall, L, h)); k.at(v(mid, 0, d), Math.PI, () => wall(k, m.wall, L, h)); k.at(v(x1, 0, d / 2), -Math.PI / 2, () => wall(k, m.wall, d, h));
-    k.at(v(x0, 0, d / 2), Math.PI / 2, () => wall(k, m.wall, d, h, [{ x: d / 2 - (WINDOW.z - Z), y: WINDOW.y, w: WINDOW.w, h: WINDOW.h, kind: 'hole' }], { depth: 0.2 }));
+    k.at(v(x0, 0, d / 2), Math.PI / 2, () => wall(k, m.wall, d, h, [{ x: d / 2 - (WINDOW.z - Z), y: WINDOW.y, w: WINDOW.w, h: WINDOW.h, kind: 'hole' }, { x: d / 2 - (DOOR.z - Z), y: 0, w: DOOR.w, h: DOOR.h, kind: 'hole' }], { depth: 0.2 }));
     k.B.add(m.floor, faces([[v(x0, 0.06, d), v(x1, 0.06, d), v(x1, 0.06, 0), v(x0, 0.06, 0)]])); k.B.add(m.paint, faces([[v(x0, h, 0), v(x1, h, 0), v(x1, h, d), v(x0, h, d)]]), col('#e9e8e2'));
     for (const [w, x, z, r] of [[L, mid, 0.008, 0], [L, mid, d - 0.008, 0], [d, x1 - 0.008, d / 2, 1], [d, x0 + 0.008, d / 2, 1]]) k.box(m.paint, r ? 0.016 : w, 0.1, r ? w : 0.016, x, 0.06, z, '#5d6669');
     k.box(m.paint, 1.25, 0.06, 0.16, 0.75, h - 0.07, 1.7, '#eceeec'); k.box(m.lamp, 1.18, 0.012, 0.12, 0.75, h - 0.085, 1.7);
     // Window: painted frame, one mullion, sill.
     const wz = WINDOW.z - Z, wy = WINDOW.y; for (const q of [-1, 0, 1]) k.box(m.paint, 0.05, WINDOW.h, 0.05, x0 - 0.12, wy, wz + q * (WINDOW.w / 2 - 0.025), '#3c4348'); for (const y of [wy, wy + WINDOW.h - 0.05]) k.box(m.paint, 0.05, 0.05, WINDOW.w, x0 - 0.12, y, wz, '#3c4348'); k.box(m.paint, 0.26, 0.03, WINDOW.w + 0.1, x0 - 0.02, wy - 0.03, wz, '#e4e3dc');
-    k.B.add(m.clear, faces([[v(x0 - 0.12, wy, wz + 0.9), v(x0 - 0.12, wy, wz - 0.9), v(x0 - 0.12, wy + WINDOW.h, wz - 0.9), v(x0 - 0.12, wy + WINDOW.h, wz + 0.9)]]));
+    k.B.add(m.clear, faces([[v(x0 - 0.12, wy, wz + WINDOW.w / 2), v(x0 - 0.12, wy, wz - WINDOW.w / 2), v(x0 - 0.12, wy + WINDOW.h, wz - WINDOW.w / 2), v(x0 - 0.12, wy + WINDOW.h, wz + WINDOW.w / 2)]]));
+    // The side door, standing open: frame, threshold, and the leaf folded back outside.
+    const dz = DOOR.z - Z, xo = x0 - 0.29, steel = '#2d4a5e'; for (const q of [-1, 1]) k.box(m.paint, 0.34, DOOR.h, 0.055, x0 - 0.14, 0, dz + q * (DOOR.w / 2 - 0.027), steel); k.box(m.paint, 0.34, 0.055, DOOR.w, x0 - 0.14, DOOR.h - 0.055, dz, steel); k.box(m.steel, 0.36, 0.03, DOOR.w, x0 - 0.14, 0.035, dz);
+    k.at(v(xo - 0.03, 0.05, dz - DOOR.w / 2 + 0.02), 0.3, () => { const w = DOOR.w - 0.08, h = DOOR.h - 0.1; k.box(m.paint, 0.045, h, w, 0, 0, -w / 2, steel); for (const e of [-1, 1]) { k.box(m.steel, 0.012, 0.22, 0.05, e * 0.03, 0.9, -w + 0.09); k.rod(m.steel, v(e * 0.065, 1.03, -w + 0.09), v(e * 0.065, 1.03, -w + 0.23), 0.01, 10); k.rod(m.steel, v(e * 0.02, 1.03, -w + 0.09), v(e * 0.065, 1.03, -w + 0.09), 0.009, 8); k.box(m.steel, 0.006, 0.2, w - 0.1, e * 0.026, 0.02, -w / 2); } for (const y of [0.25, 1.05, 1.8]) k.cyl(m.steel, 0.012, 0.012, 0.11, 0.01, y, 0, 10); });
     // Main switchboard and a door, further along.
     rbox(m.paint, 0.9, 1.95, 0.32, 1.35, 1.0, 0.01, 0.012, '#a9b0b1'); for (const q of [-0.22, 0.22]) { rbox(m.paint, 0.42, 1.84, 0.012, 1.35 + q, 1.0, 0.325, 0.005, '#b7bdbd'); for (let i = 0; i < 4; i++) { k.box(m.plastic, 0.16, 0.1, 0.012, 1.35 + q, 0.5 + i * 0.3, 0.337, '#2a2e31'); k.box(m.plastic, 0.025, 0.06, 0.03, 1.35 + q, 0.52 + i * 0.3, 0.345, '#c5cacb'); } disc(m.steel, 0.014, 0.02, 1.35 + q * 0.2, 1.05, 0.335); }
     k.box(m.paint, 0.05, 2.06, 0.9, x1 - 0.03, 0.02, 2.6, '#56707f'); k.box(m.steel, 0.05, 0.02, 0.12, x1 - 0.08, 1.05, 2.25);
@@ -124,6 +132,13 @@ export function meterRoom(k: Kit) {
   print(0.08, 0.046, 0.2, 1.616, B0 + 0.0379, 9, (g) => { g.fillStyle = '#33424a'; g.fillRect(0, 0, 80, 46); g.fillStyle = '#eef2f2'; g.font = F(700, 7.4); g.fillText('DATA LINK', 6, 14); g.font = F(400, 4.5); g.fillText('Readings sent', 6, 23); g.fillText('automatically', 6, 29); for (const [i, c] of ['#58e07a', '#58e07a', '#e7b53a'].entries()) { g.fillStyle = c; g.beginPath(); g.arc(58 + i * 7, 39, 1.7, 0, 7); g.fill(); } });
   print(0.068, 0.024, 0.14, 1.285, B0 + 0.0012, 9, (g) => { g.fillStyle = '#f6f5ef'; g.fillRect(0, 0, 68, 24); g.fillStyle = '#1b2022'; g.textAlign = 'center'; g.font = F(600, 7); g.fillText('TEST', 34, 10.2); g.fillText('TERMINALS', 34, 18.8); });
 
+  // Who looks after it: a label on the board, a sign by the door, and an engineer on a visit.
+  print(0.15, 0.062, 0.265, 1.79, B0 + 0.0012, 9, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 150, 62); g.fillStyle = HUE.meter; g.fillRect(0, 0, 150, 5); lockup(g, 'meter', 7, 21, 17, '#16231d'); g.font = F(400, 7); g.fillStyle = '#3a4742'; g.fillText('This meter is looked after by us.', 7, 42); g.fillText('Fitted 03/2024   Tested 11/2026', 7, 53); });
+  { const o = sign(0.42, 0.3, 700, (g, w, h) => { g.fillStyle = '#f5c518'; g.fillRect(0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(7, 7, w - 14, h - 14); g.beginPath(); g.moveTo(w / 2, 26); g.lineTo(w / 2 + 50, 110); g.lineTo(w / 2 - 50, 110); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.stroke(); g.fillStyle = '#111'; g.beginPath(); g.moveTo(w / 2 + 7, 46); g.lineTo(w / 2 - 14, 78); g.lineTo(w / 2 - 1, 78); g.lineTo(w / 2 - 8, 102); g.lineTo(w / 2 + 15, 68); g.lineTo(w / 2 + 2, 68); g.closePath(); g.fill(); g.textAlign = 'center'; g.font = F(700, 33); g.fillText('Electricity meter', w / 2, 154); g.font = F(500, 23); g.fillText('Authorised staff only', w / 2, 186); }, (t) => std({ name: 'doorSign', map: t, roughness: 0.5, vertexColors: false })); o.position.set(5172.845, Y + 1.66, 339.8); o.rotation.y = -Math.PI / 2; extra.add(o); }
+  const crew = new THREE.Group(); crew.visible = false; extra.add(crew);
+  const badge = T.text((g, w, h) => { g.clearRect(0, 0, w, h); g.textAlign = 'center'; mark(g, 'meter', w / 2 - 62, h * 0.12, 124); g.fillStyle = '#10261c'; g.font = F(700, 70); g.fillText('METERING', w / 2, h * 0.56, w * 0.74); g.fillText('SERVICE CO.', w / 2, h * 0.71, w * 0.74); }, 512, 512), jobs = T.text((g, w, h) => { g.fillStyle = '#f4f7f5'; g.fillRect(0, 0, w, h); g.fillStyle = HUE.meter; g.fillRect(0, 0, w, 44); g.fillStyle = '#fff'; g.font = F(700, 24); g.fillText('Meter check', 16, 31); g.fillStyle = '#26332d'; g.font = F(500, 22); ['Sending readings', 'Seals in place', 'Clock correct', 'Test result'].forEach((x, i) => { g.fillStyle = i < 3 ? '#1f9a66' : '#c9d2cd'; g.beginPath(); g.arc(30, 82 + i * 42, 10, 0, 7); g.fill(); g.fillStyle = '#26332d'; g.fillText(x, 54, 90 + i * 42); }); }, 360, 250);
+  const staff = folk([{ m: new THREE.Matrix4().makeRotationY(Math.PI - 0.72).setPosition(X - 0.66, Y + 0.06, Z + 0.9), who: 'sam', act: 'tablet' }], mat, low, { badge, screen: () => jobs }); crew.add(staff.group);
+
   /* ---- the live parts: display and pulse light ---- */
   const N = 100, R = 22, S = 8, cv = document.createElement('canvas'); cv.width = N * S; cv.height = R * S; const g = cv.getContext('2d')!, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const draw = (page: number) => { g.fillStyle = '#a9b892'; g.fillRect(0, 0, cv.width, cv.height); PAGES[page].forEach((line, r) => { const s = r ? line.padStart(16) : line.padEnd(16); for (let c = 0; c < 16; c++) for (let x = 0; x < 5; x++) { const b = parseInt(DOTS[s[c]].slice(x * 2, x * 2 + 2), 16); for (let y = 0; y < 7; y++) { g.fillStyle = (b >> y) & 1 ? '#1c2616' : 'rgba(60,76,48,.07)'; g.fillRect((2 + c * 6 + x) * S + 0.5, (3 + r * 9 + y) * S + 0.5, S - 1, S - 1); } } }); tex.needsUpdate = true; };
@@ -131,5 +146,5 @@ export function meterRoom(k: Kit) {
   pulse = mat('inPulse', { color: '#5c0d09', emissive: '#ff2a14', emissiveIntensity: 0, roughness: 0.25, vertexColors: false }); const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0027, 16, 10), pulse); dot.position.set(X - 0.0015, Y + M0 + 0.0795, Z + B0 + 0.0515); extra.add(dot);
 
   let shown = 0;
-  return { extra, update(t: number) { const p = Math.floor(t / 4) % PAGES.length; if (p !== shown) draw((shown = p)); pulse.emissiveIntensity = t % 0.9 < 0.09 ? 9 : 0; } };
+  return { extra, staff, update(t: number, topic: string | null) { crew.visible = topic === 'metering-service'; const p = Math.floor(t / 4) % PAGES.length; if (p !== shown) draw((shown = p)); pulse.emissiveIntensity = t % 0.9 < 0.09 ? 9 : 0; } };
 }

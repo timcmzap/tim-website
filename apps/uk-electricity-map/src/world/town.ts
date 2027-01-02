@@ -54,7 +54,7 @@ export function car(k: Kit, x: number, z: number, rot: number, c: string, van = 
 export const CARS = ['#c9cccd', '#8f9497', '#1d2023', '#e8e9e8', '#33475f', '#7c1f22', '#4e5558', '#2c4a3f', '#5e6a78', '#d8d5cc'];
 
 type Kind = 'terrace' | 'semi' | 'detached' | 'shop';
-export type Garden = { trees: [number, number, number, number][]; hedges: [number, number, number, number, number][] };
+export type Garden = { trees: [number, number, number, number][]; hedges: [number, number, number, number, number][]; /** Planted on a site that is otherwise kept clear. */ own?: boolean };
 
 /** One plot, drawn with the street side at +z and the origin on the front wall. */
 function plot(k: Kit, kind: Kind, W: number, seed: number, pal: { wall: THREE.Material; roof: THREE.Material; tint?: string }, front: number, end: [boolean, boolean], lift: (x: number, z: number) => number): void {
@@ -146,4 +146,4 @@ function church(k: Kit, x: number, z: number) {
     const r = rng(4); for (let i = 0; i < 46; i++) { const a = (r() - 0.5) * 52, b = (r() < 0.5 ? 1 : -1) * (9 + r() * 12); if (Math.hypot(a, b) < 12) continue; k.at(v(a, -0.25, b), Math.PI / 2 + (r() - 0.5) * 0.1, () => k.box(m.concrete, 0.6, 0.8 + r() * 0.4, 0.1, 0, 0, 0, ['#a9a596', '#8d8c84', '#b7b2a2'][Math.floor(r() * 3)])); }
   });
 }
-export function dressGardens(veg: Vegetation, gs: Garden[]) { const r = rng(5); for (const g of gs) { for (const [x, z, kk, s] of g.trees) veg.add(x, z, kk, s, r); for (const [a, b, c, d, h] of g.hedges) { const L = Math.hypot(c - a, d - b); if (L > 1.6) veg.hedgeSegs.push({ a: [a, b], b: [c, d], L, H: h, W: 0.62 }); } } }
+export function dressGardens(veg: Vegetation, gs: Garden[]) { const r = rng(5); for (const g of gs) { for (const [x, z, kk, s] of g.trees) veg.add(x, z, kk, s, r, g.own); for (const [a, b, c, d, h] of g.hedges) { const L = Math.hypot(c - a, d - b); if (L > 1.6) veg.hedgeSegs.push({ a: [a, b], b: [c, d], L, H: h, W: 0.62 }); } } }

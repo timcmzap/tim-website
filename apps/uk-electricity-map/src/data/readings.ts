@@ -2,15 +2,16 @@
  * DATA LAYER — what happens to a meter reading, from the half hour it is taken
  * to the last time anyone is billed for it.
  *
- * All eight topics are on the tour, in order. Six of them are shown in the data
- * hall, where the big screen draws that topic's figures: see world/datahall.ts.
- * If you change an example number here, change it there too.
+ * All eight topics are on the tour, in order. It starts at the door of the meter
+ * room, calls at the data company next door, and ends in Elexon's office. The
+ * wall screens there draw each topic's figures: see world/screens.ts. If you
+ * change an example number here, change it there too.
  */
 import type { ContentNode } from './types';
 
 const V = '2027-01-02';
-/** In front of the big screen. */
-const hall = (x: number, back: number, fov = 42): ContentNode['view'] => ({ pos: [5090 + x, 2.85, 312.1 + back], target: [5090, 2.55, 312.1], fov, inside: 15 });
+/** On the fourth floor of Elexon's building. `x` is metres right of the screen, `back` metres in front of it. */
+const office = (x: number, back: number, up = 2.15, fov = 42, aim = 0): ContentNode['view'] => ({ pos: [5188 + x, 15.6 + up, 134.1 + back], target: [5188 + aim, 15.6 + 1.82, 134.1], fov, inside: 11.5 });
 
 export const readings: ContentNode[] = [
   {
@@ -20,19 +21,19 @@ export const readings: ContentNode[] = [
     title: 'One half hour, two meters',
     short: 'Two meters',
     tag: 'Energy in, energy out',
-    view: { pos: [5900, 520, 1250], target: [3700, 20, 60], fov: 46 },
-    pin: [3190, 90, 120],
+    view: { pos: [5170.55, 1.62, 341.17], target: [5174.35, 1.44, 337.72], fov: 40 },
+    pin: [5168, 13, 345],
     facts: [
       { k: 'Half hours in a day', v: '48' },
       { k: 'Power station’s meter', v: 'Counts what goes in' },
       { k: 'Your meter', v: 'Counts what you take out, and anything you send back' },
     ],
     summary:
-      'Take one half hour, from 5pm to 5.30pm. A power station feeds energy into the grid and its meter counts it. A factory takes energy out and its meter counts that. Nothing ties the two together. The power has mixed with everyone else’s on the way, so nobody can say whose electricity lit which building. What the market has is two numbers with the same time on them, and millions more like them, 48 times a day. The rest of this tour is about getting those numbers to one place, checking them and working out who owes what.',
+      'This is the side door of a factory, and the box on the wall inside is its electricity meter. Take one half hour, from 5pm to 5.30pm. This meter counts what the factory takes out of the grid. Far away, a power station’s meter counts what it puts in. Nothing ties the two together. The power mixes with everyone else’s on the way, so nobody can say whose electricity lit which building. What the market has is two numbers with the same time on them, and millions more like them, 48 times a day. This tour follows one reading from here until someone is billed for it.',
     deeper:
       'Big power stations are read by Elexon’s own collection agent, and so are the points where the national grid feeds each region. Customers’ meters are read by separate companies, which is the longer route and the one this tour follows. Sites that export, such as a factory with solar on the roof, have that export settled by the half hour too.',
     jargon: [{ term: 'Settlement period', plain: 'One half hour. Number 1 starts at midnight, and number 35 is 5pm to 5.30pm.' }],
-    mirror: 'generation-mix',
+    mirror: 'site-supply',
     relatedIds: ['behind-the-meter', 'data-service', 'elexon'],
     source: 'https://www.elexon.co.uk/bsc/settlement/bsc-central-services/',
     sourceLabel: 'Elexon, BSC Central Services; Ofgem, half-hourly settlement decision',
@@ -45,15 +46,15 @@ export const readings: ContentNode[] = [
     title: 'Who looks after the meter',
     short: 'Metering Service',
     tag: 'Fits it and fixes it',
-    view: { pos: [5175.12, 1.56, 337.66], target: [5174.97, 1.5, 337.13], fov: 42, inside: 2.3 },
-    pin: [5175, 34, 338],
+    view: { pos: [5176.75, 1.6, 340.5], target: [5174.1, 1.34, 337.92], fov: 50, inside: 3.9, swing: 0.16 },
+    pin: [5240, 55, 338],
     facts: [
       { k: 'Used to be called', v: 'Meter operator (MOP)' },
       { k: 'Now', v: 'Metering Service, Smart or Advanced' },
       { k: 'Chosen by', v: 'You, or your supplier if you don’t' },
     ],
     summary:
-      'Someone has to fit the meter, test it, seal it and mend it when it stops sending readings. That was the meter operator’s job. Under Market-wide Half Hourly Settlement, the reform now moving every customer onto half-hourly data, the role is called the Metering Service. Large sites have the Advanced version. Homes and small businesses have the Smart one. It looks after the equipment and leaves the numbers to someone else. A large customer can sign its own contract with one. If it doesn’t, the supplier appoints one for it. It’s worth knowing the name either way, because a meter that goes quiet is theirs to fix.',
+      'Someone has to fit the meter, test it, seal it and mend it when it stops sending readings. That was the meter operator’s job. Under Market-wide Half Hourly Settlement, the reform now moving every customer onto half-hourly data, the role is called the Metering Service. Large sites have the Advanced version. Homes and small businesses have the Smart one. It looks after the equipment and leaves the numbers to someone else. A large customer can sign its own contract with one. If it doesn’t, the supplier appoints one for it. It’s worth knowing the name either way, because a meter that goes quiet is theirs to fix. The company in the picture is made up.',
     jargon: [
       { term: 'MHHS', plain: 'Market-wide Half Hourly Settlement: using real half-hourly data for every meter.' },
       { term: 'MSA / MSS', plain: 'Metering Service Advanced, for large sites. Metering Service Smart, for everyone else.' },
@@ -71,15 +72,15 @@ export const readings: ContentNode[] = [
     title: 'Who reads it, and checks it',
     short: 'Data Service',
     tag: 'Collects and checks',
-    view: hall(0.8, 10.6),
-    pin: [5060, 34, 312],
+    view: { pos: [5090.7, 2.75, 322.9], target: [5090, 2.35, 312.1], fov: 42, inside: 15 },
+    pin: [5066, 36, 312],
     facts: [
       { k: 'Used to be', v: 'Data collector and data aggregator' },
       { k: 'Now', v: 'One Data Service' },
       { k: 'Passes on', v: '48 readings a day for each meter' },
     ],
     summary:
-      'The meter stores a reading for every half hour, and a Data Service collects them. It replaces two older roles, the data collector and the data aggregator. Its job is to fetch the readings, check them and pass on a full day with no gaps. If the connection drops, it estimates what is missing and sends the real figure when it turns up. Large sites have an Advanced Data Service, and homes and small businesses have a Smart one. Things with no meter, such as street lights, have their own. The screen shows a made-up day with one reading missing. When a bill looks wrong, estimates are the first thing to check.',
+      'The meter stores a reading for every half hour, and a Data Service collects them. It replaces two older roles, the data collector and the data aggregator. Its job is to fetch the readings, check them and pass on a full day with no gaps. If the connection drops, it estimates what is missing and sends the real figure when it turns up. Large sites have an Advanced Data Service, and homes and small businesses have a Smart one. Things with no meter, such as street lights, have their own. The screen shows a day at the factory with one reading missing. The company is made up, and so are its numbers. When a bill looks wrong, estimates are the first thing to check.',
     deeper:
       'Older meters only give a total every so often, so there is no half-hourly detail to collect. Elexon’s Load Shaping Service works out a typical day from similar customers who do have half-hourly data, and the total is spread across the day to match.',
     jargon: [
@@ -99,15 +100,15 @@ export const readings: ContentNode[] = [
     title: 'One shared pipe for every reading',
     short: 'Data platform',
     tag: 'The DIP',
-    view: { pos: [4880, 120, 560], target: [5110, 26, 318], fov: 46 },
-    pin: [5090, 82, 322],
+    view: { pos: [5002, 30, 372], target: [5126, 3, 245], fov: 50 },
+    pin: [5110, 62, 232],
     facts: [
       { k: 'Full name', v: 'Data Integration Platform' },
       { k: 'Managed by', v: 'Elexon' },
       { k: 'Carries', v: 'Messages between suppliers, services and Elexon' },
     ],
     summary:
-      'Readings from every Data Service go through one shared system, the Data Integration Platform, or DIP. It works like a sorting office. A company posts a message once, and everyone entitled to it gets a copy. Your supplier needs it to understand what you used, and Elexon needs it for settlement. Elexon manages the platform. As customers move across, it takes over from an older network that passed files from company to company. The hall on the map is a stand-in. The real computers belong to many companies in many places, but this is the step where all the readings come together.',
+      'Readings from every Data Service go through one shared system, the Data Integration Platform, or DIP. It works like a sorting office. A company posts a message once, and everyone entitled to it gets a copy. Your supplier needs it to understand what you used, and Elexon needs it for settlement. Elexon manages the platform. As customers move across, it takes over from an older network that passed files from company to company. On the map, the readings go from the data company to Elexon’s office across the road. In real life there are many data companies, in many places, and this is the step where all their readings come together.',
     jargon: [{ term: 'DTN', plain: 'Data Transfer Network: the older system the DIP is taking over from.' }],
     mirror: 'elexon',
     relatedIds: ['data-service', 'adding-up', 'codes'],
@@ -122,15 +123,15 @@ export const readings: ContentNode[] = [
     title: 'Adding it up, supplier by supplier',
     short: 'Adding up',
     tag: 'By supplier and region',
-    view: hall(-0.9, 12.2),
-    pin: [5060, 130, 336],
+    view: office(-1.6, 9.3, 2.25, 44, 0.1),
+    pin: [5150, 100, 150],
     facts: [
       { k: 'Done by', v: 'Elexon’s central systems' },
       { k: 'Sorted by', v: 'Supplier, region and half hour' },
       { k: 'Checked against', v: 'Energy that entered the region' },
     ],
     summary:
-      'Inside Elexon’s systems, millions of readings become a short list of totals: how much each supplier’s customers used, in each region, in each half hour. An allowance is added for energy lost in the wires. Then comes a check. There are meters where the national grid feeds each region, so Elexon knows how much really went in. The two totals never quite match. Some readings are estimates, some meters are wrong and some power is stolen. So the suppliers’ figures are scaled until the region adds up. In the example on the screen, the meters account for 400 MWh but 408 went in, so the totals go up by 2%.',
+      'This is Elexon’s office. The real one is on the fourth floor of 350 Euston Road in London, and the building here is modelled on it. In Elexon’s systems, millions of readings become a short list of totals: how much each supplier’s customers used, in each region, in each half hour. An allowance is added for energy lost in the wires. Then comes a check. There are meters where the national grid feeds each region, so Elexon knows how much really went in. The two totals never quite match. Some readings are estimates, some meters are wrong and some power is stolen. So the suppliers’ figures are scaled until the region adds up. On the screen, the meters account for 400 MWh but 408 went in, so the totals go up by 2%.',
     jargon: [
       { term: 'GSP Group', plain: 'One of the 14 regions used for settlement. Each is fed by a set of grid supply points.' },
       { term: 'Group correction', plain: 'The scaling that makes the suppliers’ totals match the energy that entered the region.' },
@@ -148,7 +149,7 @@ export const readings: ContentNode[] = [
     title: 'What was bought, and what was used',
     short: 'Bought and used',
     tag: 'The gap is imbalance',
-    view: hall(0.7, 10.8),
+    view: office(0.5, 8.6),
     pin: [4600, 100, -190],
     facts: [
       { k: 'Bought', v: 'Trades, locked before the half hour starts' },
@@ -174,8 +175,8 @@ export const readings: ContentNode[] = [
     title: 'The imbalance bill',
     short: 'Imbalance bill',
     tag: 'One price, both ways',
-    view: hall(-0.5, 10),
-    pin: [5250, 62, 430],
+    view: office(-2.3, 8.1, 2.05, 42, 0.15),
+    pin: [5206, 60, 130],
     facts: [
       { k: 'Used more than you bought', v: 'You pay' },
       { k: 'Bought more than you used', v: 'You are paid' },
@@ -203,8 +204,8 @@ export const readings: ContentNode[] = [
     title: 'Run it again, with better data',
     short: 'Settlement runs',
     tag: 'Days, then months',
-    view: hall(0.9, 11),
-    pin: [5357, 46, 326],
+    view: office(1.5, 9.1, 2.2, 42, -0.1),
+    pin: [5260, 30, 165],
     facts: [
       { k: 'First calculation', v: 'About 4 working days' },
       { k: 'First one that moves money', v: '15 working days. A cut to 7 is planned' },

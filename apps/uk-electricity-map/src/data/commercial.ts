@@ -644,8 +644,8 @@ export const commercial: ContentNode[] = [
     title: 'Elexon: does the sums',
     short: 'Elexon',
     tag: 'Runs settlement',
-    view: { pos: [4300, 240, 900], target: [4900, 60, 200], fov: 46 },
-    pin: [4940, 190, 330],
+    view: { pos: [5108, 19, 214], target: [5180, 12.5, 136], fov: 46 },
+    pin: [5175, 46, 135],
     summary:
       'Elexon administers the Balancing and Settlement Code. Every half hour it takes metered volumes and contracted positions, works out each party’s imbalance and moves the money. It is a not-for-profit company funded by the businesses that use it. It also runs the industry programme moving all meters to half-hourly settlement, and handles payments for several government schemes through a subsidiary, EMR Settlement. Few businesses ever deal with it directly, but a supplier’s cost to serve them is worked out here, and so is what a battery or an aggregator gets paid.',
     jargon: [

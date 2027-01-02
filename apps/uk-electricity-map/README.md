@@ -32,13 +32,18 @@ apps/uk-electricity-map/          ← source (this directory)
       Scene.tsx                   ← camera, render loop, adaptive resolution
       overlay.ts                  ← power flows, payment arcs, charge corridors
       pins.ts                     ← marker placement and overlap rules
+      dissolve.ts                 ← fades between rooms, so nobody flies through a wall
     world/                        ← the landscape. 1 unit = 1 metre.
-      plan.ts                     ← where everything is: sites, roads, lines
+      plan.ts relief.ts           ← where everything is: sites, roads, lines, ground levels
       land.ts sky.ts sea.ts veg.ts        ← ground, sky, water, trees and hedges
       steel.ts                    ← pylons, insulators, conductors
       wind.ts plants.ts digester.ts subs.ts town.ts estate.ts cars.ts
-      indoors.ts meterroom.ts datahall.ts screens.ts   ← rooms you go inside
-      textures.ts materials.ts    ← every texture is generated in code
+      campus.ts                   ← the business park and Elexon's building
+      indoors.ts meterroom.ts datahall.ts elexon.ts    ← rooms you go inside
+      bigscreen.ts screens.ts     ← the wall screens and the figures on them
+      folk.ts office.ts brand.ts                       ← staff, furniture, the two made-up companies
+      textures.ts texgen.ts materials.ts               ← every texture is generated in code
+      jobs.ts work.ts worker.ts   ← heavy sums shared between background threads
       patch.ts post.ts            ← haze, cloud shadows, film curve, bloom
     assets/                       ← the two poster images
   tools/
@@ -153,6 +158,36 @@ title over it; `tools/make-preview.py` writes the final file.
 - Resolution drops when frames run slow. Below that, small distant detail is skipped.
 - Colours, fonts and radii come from `assets/styles.css`, and the scene follows the
   site's theme toggle: daylight or dusk.
+
+## Loading
+
+Textures and ground heights are worked out on background threads (`jobs.ts`), so
+anything `work.ts` imports must not import three.js. If a browser won't start them, the same
+code runs on the page instead. The 3D chunk starts downloading when someone points at,
+touches or tabs to the picture, and the loading screen lifts once real frames are drawn.
+
+Elexon's building is modelled on 350 Euston Road, London, where it has the fourth floor:
+seven storeys, with glass atria to the south and east. Sizes and finishes are my own. Its name
+is in plain lettering, not its logo. Data Service Co. and Metering Service Co. are made up.
+
+## People
+
+The staff are twelve characters from Microsoft's Rocketbox library (MIT licence, in
+`public/people-licence.txt`, which ships with the site). None of them is a real person.
+`tools/people/` turns the originals into the small files in `src/people/`:
+
+```bash
+node tools/people/build.mjs <rocketbox folder>        # shapes and movement
+node tools/people/build.mjs <rocketbox folder> far    # tiny figures for the business park
+python3 tools/people/textures.py <rocketbox folder>   # images, and half-size ones for phones
+```
+
+`cast.mjs` says who is who and what each of them does. The originals are about 1 GB and are
+not in this repository. Run `build.mjs` first, because the image step needs its output.
+
+Nothing is fetched until someone opens the Data layer or flies close to a room. The engineer
+comes first, then the data company, then Elexon. To look at anyone close up, run the dev server and open
+`/projects/uk-electricity-map/tools/people/lab.html?p=dan-type,ruth-point`.
 
 ## Known issues
 

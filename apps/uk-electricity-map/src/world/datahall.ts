@@ -1,23 +1,26 @@
 /**
- * The data hall, inside the unit next door to the customer. It stands in for
- * computers that really belong to many companies in many places: two rows of
- * servers, and a screen that works through the sums for whichever topic is open.
+ * The control room of Data Service Co., the made-up company next door that
+ * reads the customer's meter: a wall screen, two rows of people checking
+ * readings, and the servers behind glass on either side.
  */
 import * as THREE from 'three';
 import { Kit, v, col, faces } from './kit';
 import { wall } from './town';
 import { T } from './textures';
-import { std } from './patch';
 import { PADS } from './plan';
 import { HALL, indoorMat, lamps } from './indoors';
-import { paint, hasScreen, W, H } from './screens';
+import { bigScreen } from './bigscreen';
+import { fit, desk, chair, plant, person } from './office';
+import { folk, type Person } from './folk';
+import { clearGlass } from './campus';
+import { lockup, sign, HUE } from './brand';
 import { rng } from './rng';
 
 const X = 5090, Z = HALL.z0, Y = PADS.estate.y, hw = (HALL.x1 - HALL.x0) / 2, D = HALL.z1 - HALL.z0, HT = HALL.h;
 export const hallLight = lamps(v(X, Y + 4.3, Z + 11), v(X, Y + 2.6, Z + 1.6));
 
-export function dataHall(k: Kit) {
-  const mat = indoorMat(hallLight), extra = new THREE.Group(), r = rng(71);
+export function dataHall(k: Kit, low: boolean) {
+  const mat = indoorMat(hallLight), extra = new THREE.Group(), r = rng(71), F = fit(mat, 'hall', 0.95), glass = clearGlass('hallGlass', '#26343a', 0.06), who: Person[] = [];
   const tiles = T.text((g, w) => { g.fillStyle = '#c3c8c8'; g.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '60,70,72'},.16)`; g.fillRect(r() * w, r() * w, 2, 2); } g.strokeStyle = '#7d8586'; g.lineWidth = 4; g.strokeRect(0, 0, w, w); }, 256, 256); tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(1 / 0.6, 1 / 0.6);
   const m = { wall: mat('hallWall', { color: '#d9dddb', roughness: 0.85 }), floor: mat('hallFloor', { map: tiles, roughness: 0.34 }), paint: mat('hallPaint', { roughness: 0.5 }), steel: mat('hallSteel', { color: '#9aa1a3', roughness: 0.4, metalness: 0.7 }), lamp: mat('hallLamp', { color: '#ffffff', emissive: '#f2f7ff', emissiveIntensity: 2.4 }) };
 
@@ -29,7 +32,7 @@ export function dataHall(k: Kit) {
   const pos: number[] = [], uv: number[] = [], nor: number[] = [], RZ = 0.62, N = Math.floor((D - 3.4) / RZ), RX = 3.95, RHm = 2.25;
 
   k.at(v(X, Y, Z), 0, () => {
-    k.at(v(0, 0, 0), 0, () => wall(k, m.wall, hw * 2, HT, [], { tint: '#56625e' })); k.at(v(0, 0, D), Math.PI, () => wall(k, m.wall, hw * 2, HT)); k.at(v(hw, 0, D / 2), -Math.PI / 2, () => wall(k, m.wall, D, HT)); k.at(v(-hw, 0, D / 2), Math.PI / 2, () => wall(k, m.wall, D, HT));
+    k.at(v(0, 0, 0), 0, () => wall(k, m.wall, hw * 2, HT, [], { tint: '#33414f' })); k.at(v(0, 0, D), Math.PI, () => wall(k, m.wall, hw * 2, HT)); k.at(v(hw, 0, D / 2), -Math.PI / 2, () => wall(k, m.wall, D, HT)); k.at(v(-hw, 0, D / 2), Math.PI / 2, () => wall(k, m.wall, D, HT));
     k.B.add(m.floor, faces([[v(-hw, 0.06, D), v(hw, 0.06, D), v(hw, 0.06, 0), v(-hw, 0.06, 0)]])); k.B.add(m.paint, faces([[v(-hw, HT, 0), v(hw, HT, 0), v(hw, HT, D), v(-hw, HT, D)]]), col('#8d9694'));
     for (const s of [-1, 1]) {
       for (let i = 0; i < 5; i++) { k.box(m.lamp, 0.16, 0.03, 2.3, s * 1.7, HT - 0.42, 3.6 + i * 3); k.box(m.paint, 0.24, 0.07, 2.4, s * 1.7, HT - 0.39, 3.6 + i * 3, '#dfe3e2'); for (const q of [-1, 1]) k.rod(m.steel, v(s * 1.7, HT - 0.32, 3.6 + i * 3 + q), v(s * 1.7, HT, 3.6 + i * 3 + q), 0.006, 5); }
@@ -46,25 +49,23 @@ export function dataHall(k: Kit) {
         const q = [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]; for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(X + P[j][0], Y + P[j][1], Z + P[j][2]); uv.push(q[j][0], q[j][1]); nor.push(-s, 0, 0); } k.box(m.steel, 0.02, 0.16, 0.02, s * (RX - 0.012), 1.1, b - 0.045);
       }
     }
-    // Frame around the screen, and a shelf of light below it.
-    k.box(m.paint, 7.24, 4.12, 0.1, 0, 0.5, 0.02, '#0c0f10');
+    // Frame around the screen, and a strip of light along the floor.
+    k.box(m.paint, 6.36, 3.64, 0.1, 0, 0.42, 0.02, '#0c0f10'); k.box(m.paint, hw * 2, 0.14, 0.03, 0, 0.06, 0.015, HUE.data);
+    // Glass between the room and the servers.
+    for (const s of [-1, 1]) { const x = s * 3.6; k.B.add(glass, faces([[v(x, 0.1, 2.3), v(x, 0.1, D), v(x, 2.9, D), v(x, 2.9, 2.3)]])); for (const y of [0.06, 2.88]) k.box(m.paint, 0.06, 0.07, D - 2.3, x, y, (D + 2.3) / 2, '#232a2d'); for (let i = 0; i < 8; i++) k.box(m.paint, 0.06, 2.85, 0.05, x, 0.06, 2.32 + i * 2.2, '#232a2d'); k.box(m.paint, 0.012, 0.05, D - 2.4, x, 1.28, (D + 2.3) / 2, '#c9dcfa'); k.box(m.paint, 0.5, 0.07, 0.06, s * 3.85, 2.88, 2.32, '#232a2d'); }
+    // Two rows of desks facing the screen.
+    const q = rng(12), at2 = (x: number, z: number, rot: number, name: string) => k.at(v(x, 0.06, z), rot, () => { desk(k, F, q, { two: true, top: '#e6e8e6', w: 1.72 }); if (name) who.push(person(name, k.matrix(v(0, 0, 0), 0))); });
+    for (const [x, rot, p] of [[-1.9, 0.12, 'kei-type'], [0, 0, 'noor-mouse'], [1.9, -0.12, 'luis-think']] as const) at2(x, 5.0, Math.PI + rot, p); for (const [x, rot, p] of [[-2.1, 0.14, ''], [-0.25, 0, ''], [1.75, -0.12, '']] as const) at2(x, 7.6, Math.PI + rot, p);
+    who.push(person('alan-stand', k.matrix(v(3.0, 0.06, 1.9), -2.5))); plant(k, F, -3.3, 0.45, 0.95, 9); k.at(v(-2.9, 0.06, 9.6), 2.2, () => chair(k, F));
   });
+  const staff = folk(who, mat, low);
+  const name = sign(5, 0.56, 200, (g, w, h) => { g.clearRect(0, 0, w, h); g.font = '700 76px "Helvetica Neue", Arial, sans-serif'; lockup(g, 'data', 150, h / 2, h * 0.9, '#f4f7fb'); }, (t) => mat('hallName', { map: t, transparent: true, depthWrite: false, vertexColors: false, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.5, roughness: 0.5 })); name.position.set(X, Y + 4.42, Z + 0.03); extra.add(name);
   const geo = (d: number) => { const g = new THREE.BufferGeometry(), p = pos.map((x, i) => (i % 3 ? x : x + nor[i] * d)); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; };
   extra.add(new THREE.Mesh(geo(0.002), rack), ...leds.map((l, i) => new THREE.Mesh(geo(0.005 + i * 0.001), l)));
 
-  /* The screen. */
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(7.04, 3.96), std({ name: 'hallScreen', color: '#000000', emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1.25, roughness: 1, envMapIntensity: 0, vertexColors: false })); face.position.set(X, Y + 2.56, Z + 0.125); extra.add(face);
-  void document.fonts?.load('600 40px "Funnel Display"'); void document.fonts?.load('600 40px "Funnel Sans"'); void document.fonts?.load('500 40px "Funnel Sans"');
-
-  let id: string | null | undefined, from = 0, last = -1;
+  const screen = bigScreen('hallScreen', 6.2, (id) => id === 'data-service', 'data'); screen.face.position.set(X, Y + 2.24, Z + 0.125); extra.add(screen.face);
   return {
-    extra,
-    /** Draws the open topic's figures, building them up over about three seconds once the camera has had time to arrive. */
-    update(t: number, active: string | null, still: boolean) {
-      leds[0].color.setScalar(1.3 + 0.5 * Math.sin(t * 2.1)); leds[1].color.setScalar(Math.sin(t * 7) + Math.sin(t * 11.3) > 0 ? 2 : 0.25);
-      if (active !== id && (hasScreen(active) || id === undefined)) { id = active; from = t; last = -1; }
-      const p = still ? 1 : Math.min(1, Math.max(0, (t - from - 1.4) / 3)); if (p === last || (p < 1 && p - last < 0.016 && last >= 0)) return; paint(g, hasScreen(id ?? null) ? id! : null, p); tex.needsUpdate = true; last = p;
-    },
+    extra, staff,
+    update(t: number, active: string | null, still: boolean) { leds[0].color.setScalar(1.3 + 0.5 * Math.sin(t * 2.1)); leds[1].color.setScalar(Math.sin(t * 7) + Math.sin(t * 11.3) > 0 ? 2 : 0.25); screen.update(t, active, still); },
   };
 }

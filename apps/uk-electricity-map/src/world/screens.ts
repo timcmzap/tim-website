@@ -1,9 +1,12 @@
 /**
- * What the big screen in the data hall shows at each stop. Every figure is an
+ * What the big screens show at each stop: stop 3 at the data company, and stops
+ * 5 to 8 in Elexon's office. Every figure is an
  * example, and matches the one in the words: see data/readings.ts.
  *
  * Drawn on a 1600 x 900 canvas. `p` runs from 0 to 1 as the picture builds.
  */
+import { lockup } from './brand';
+
 type G = CanvasRenderingContext2D;
 export const W = 1600, H = 900;
 const C = { bg: '#0b1210', ink: '#f2f5f3', dim: '#93a39c', line: '#26332e', green: '#4fd09a', deep: '#1f6b4c', blue: '#6db4ff', yellow: '#ecd35e', red: '#ff7b6e' };
@@ -54,8 +57,9 @@ const draw: Record<string, (g: G, p: number) => void> = {
     for (const m of [0, 2, 4, 6, 8, 10, 12, 14]) say(g, m ? String(m) : 'Day itself', x0 + m * k, 800, body(30), C.dim, m ? 'center' : 'left'); say(g, 'Months after the day', x0, 850, body(30), C.dim);
   },
 };
-/** Before a topic is open, the hall's own sign. */
+/** Before a topic is open. */
 const idle = (g: G) => { say(g, 'Every half hour,', 80, 430, disp(110)); say(g, 'every meter.', 80, 560, disp(110), C.green); };
 
-export function paint(g: G, id: string | null, p: number) { g.textBaseline = 'alphabetic'; g.fillStyle = C.bg; g.fillRect(0, 0, W, H); const f = id ? draw[id] : undefined; if (f) f(g, p); else idle(g); }
+/** `who` is whose screen it is: the data company's has its badge in the corner. */
+export function paint(g: G, id: string | null, p: number, who = '') { g.textBaseline = 'alphabetic'; g.fillStyle = C.bg; g.fillRect(0, 0, W, H); const f = id ? draw[id] : undefined; if (f) f(g, p); else idle(g); if (who === 'data') lockup(g, 'data', 1180, 112, 46, C.ink, '#3f83ee'); else if (who) say(g, who, 1520, 126, body(38, 600), C.dim, 'right'); }
 export const hasScreen = (id: string | null) => !!id && id in draw;

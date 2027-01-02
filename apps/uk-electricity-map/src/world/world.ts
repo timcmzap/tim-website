@@ -4,10 +4,11 @@
  */
 import * as THREE from 'three';
 import { patchShaders, air } from './patch';
-import { T, setAnisotropy } from './textures';
+import { T, painted, setAnisotropy } from './textures';
+import { ask } from './jobs';
 import { makeMaterials, thin, type Mats } from './materials';
 import { makeLand, terrain, ribbon, dashes, type Land } from './land';
-import { ROADS, curve, L400, NORTH, NUC, L132, coast } from './plan';
+import { ROADS, curve, L400, NORTH, NUC, L132, coast, setHeights } from './plan';
 import { bakeSky, type SkyLook } from './sky';
 import { sea } from './sea';
 import { buildLine, L6, L6T, L4, L4T, Wires, type Line } from './steel';
@@ -25,7 +26,11 @@ import { parkCars } from './cars';
 import { estate, type Anchors } from './estate';
 import { meterRoom, indoor } from './meterroom';
 import { dataHall, hallLight } from './datahall';
-import { roomAt } from './indoors';
+import { campus, office, HQ } from './campus';
+import type { Folk } from './folk';
+import { PADS } from './plan';
+import { elexonFloor, floorLight } from './elexon';
+import { roomAt, HALL, FLOOR4 } from './indoors';
 import type { Wire } from './steel';
 
 export type Quality = 'high' | 'low';
@@ -45,6 +50,11 @@ export const LOOKS: Record<'light' | 'dark', { sky: SkyLook; sun: string; sunI: 
 /** Typical thickness of the finest materials, in metres. */
 const SMALL: Record<string, number> = { porcelain: 0.36, porcelainBrown: 0.4, galv: 0.2, darkSteel: 0.3, alu: 0.25, tower: 0.45, black: 0.7, glass: 0.7, palisade: 0.5, mesh: 0.4, roller: 1.2, window: 1.0, lamp: 0.4 };
 
+/** Where the indoor parts are, and how close you need to be for them to be drawn. */
+/** Where people work: near either of these, they are fetched whatever layer is open. */
+const HALL_AT = v(5090, PADS.estate.y + 1.5, HALL.z0 + 6), FLOOR_AT = v(HQ.x + 11, FLOOR4.y + 1.5, HQ.z + 6);
+const ESTATE = { c: v(5130, 34, 325), r: 300 }, CAMPUS = { c: v(5175, 46, 135), r: 460 };
+
 export class World {
   group = new THREE.Group();
   sun = new THREE.DirectionalLight('#fff', 4);
@@ -62,13 +72,13 @@ export class World {
   }
 
   /** Build steps as [label, work]; the caller yields to the browser between them. */
-  steps(theme: 'light' | 'dark'): [string, () => void][] {
-    const hi = this.quality === 'high', g = this.group;
+  steps(theme: 'light' | 'dark'): [string, () => void | Promise<void>][] {
+    const hi = this.quality === 'high', g = this.group, relief = ask('heights', null).then(setHeights);
     return [
       ['Mixing the sky', () => this.setTheme(theme)],
       ['Making materials', () => { this.mats = makeMaterials(); }],
       ['Dividing the fields', () => { this.land = makeLand(hi ? 4096 : 2048); }],
-      ['Shaping the ground', () => { g.add(terrain(this.land, T.ground())); this.roads(); }],
+      ['Shaping the ground', async () => { await relief; g.add(terrain(this.land, T.ground())); this.roads(); }],
       ['Filling the sea', () => { this.farm = windFarm(this.mats, !hi); g.add(this.farm.group); const s = sea(T.water(), [...this.farm.positions]); this.seaU = s.uniforms; g.add(s.mesh); const o = offshoreSubstation(this.mats); o.position.set(-2230, 0, 480); o.rotation.y = 0.3; g.add(o); this.updaters.push((t) => this.farm.update(t)); }],
       ['Raising the pylons', () => {
         const m = this.mats, W = this.wires, k = 9.6 / (340 * 340); // about 10 m of sag on a 340 m span
@@ -80,19 +90,29 @@ export class World {
       ['Building power stations', () => this.site((k) => nuclear(k), (k) => { this.stacks = gasStation(k); }, (k) => converter(k), (k) => batteries(k), (k) => { g.add(solarFarm(k)); }, (k) => digesterPlant(k))],
       ['Building the town', () => this.site((k) => { this.gardens = town(k); })],
       ['Fitting out the industrial estate', () => this.site((k) => { const e = estate(k); this.anchors = e.anchors; this.group.add(e.signs); this.gardens.push({ trees: e.trees, hedges: [] }); })],
-      ['Fitting the meter', () => { const k = new Kit(this.mats, this.wires), r = meterRoom(k); this.addRoom(k, r.extra, (t) => r.update(t)); }],
-      ['Switching on the data hall', () => { const k = new Kit(this.mats, this.wires), r = dataHall(k); this.addRoom(k, r.extra, (t) => r.update(t, this.topic, this.still)); }],
+      ['Fitting the meter', () => { const k = new Kit(this.mats, this.wires), r = meterRoom(k, !hi); this.addRoom(k, r.extra, ESTATE, (t) => r.update(t, this.topic)); this.hire(r.staff, null, ESTATE.c, 40); }],
+      ['Staffing the control room', () => { const k = new Kit(this.mats, this.wires), r = dataHall(k, !hi); this.addRoom(k, r.extra, ESTATE, (t) => r.update(t, this.topic, this.still)); this.hire(r.staff, r.extra, HALL_AT, 45); }],
+      ['Building the business park', () => this.site((k) => { const c = campus(k, !hi); this.addRoom(null, c.group, CAMPUS, (t) => c.update(this.still ? 20 : t)); this.hire(c.staff, c.group, CAMPUS.c, 900); this.gardens.push({ trees: c.trees, hedges: [], own: true }); })],
+      ['Opening Elexon’s office', () => { const k = new Kit(this.mats, this.wires), r = elexonFloor(k, !hi); this.addRoom(k, r.extra, CAMPUS, (t) => r.update(t, this.topic, this.still)); this.hire(r.staff, r.extra, FLOOR_AT, 45); }],
       ['Setting wood poles', () => this.site((k) => { this.line33 = poleLine(k, L33, 33); }, (k) => { this.line11 = poleLine(k, L11, 11, [3]); })],
       ['Stringing the wires', () => { g.add(this.wires.build(this.mats.wire)); }],
       ['Planting hedges', () => { this.veg = new Vegetation(this.gl, this.land, this.mats, this.quality); this.veg.plant(() => true); dressGardens(this.veg, this.gardens); }],
       ['Growing trees', () => { this.veg.build(); g.add(this.veg.group); }],
-      ['Switching on', () => { if (!hi) this.lite = new Lite(this.group, new Set([this.farm.group, ...this.farm.group.children.flatMap((c) => [c, ...c.children]), ...this.veg.group.children.filter((c) => c.name !== 'hedges')]), SMALL); this.collectFine(); this.setTheme(theme); }],
+      ['Switching on', async () => { await painted(); if (!hi) this.lite = new Lite(this.group, new Set([this.farm.group, ...this.farm.group.children.flatMap((c) => [c, ...c.children]), ...this.veg.group.children.filter((c) => c.name !== 'hedges')]), SMALL); this.collectFine(); this.setTheme(theme); }],
     ];
   }
 
-  /** Rooms you can go inside, drawn only when the camera is near the estate. */
-  private rooms: THREE.Group[] = []; private near = true;
-  private addRoom(k: Kit, extra: THREE.Group, update: (t: number) => void) { const r = k.build(); r.add(extra); this.group.add(r); this.rooms.push(r); this.updaters.push((t) => { if (r.visible) update(t); }); }
+  /** Hands each new thing's shaders to the graphics chip straight away, so they are ready by the time the building is. */
+  private sent = new Set<THREE.Object3D>();
+  warm(cam: THREE.Camera) { for (const o of this.group.children) if (!this.sent.has(o)) { this.sent.add(o); this.gl.compile(o, cam, this.scene); } }
+
+  /** Rooms and the people in them, drawn only when the camera is near. */
+  /** People are fetched in this order once the Data layer is open, or at once if you go near them. */
+  private staff: { f: Folk; at: THREE.Vector3; near: number }[] = []; layer = 'physical';
+  private hire(f: Folk, into: THREE.Object3D | null, at: THREE.Vector3, near: number) { f.seen = () => this.refreshShadows(); into?.add(f.group); this.staff.push({ f, at, near }); }
+  private staffing(cam: THREE.Vector3, t: number) { let next = this.layer === 'data'; for (const s of this.staff) { const d = cam.distanceTo(s.at); if (next || d < s.near) s.f.load(); if (!s.f.here) next = false; const on = d < Math.max(150, s.near); s.f.group.visible = on; if (on) s.f.update(this.still ? 2 : t); } }
+  private rooms: { o: THREE.Group; at: THREE.Vector3; near: boolean }[] = [];
+  private addRoom(k: Kit | null, extra: THREE.Group, at: { c: THREE.Vector3; r: number }, update: (t: number) => void) { const o = k ? k.build() : new THREE.Group(); o.add(extra); o.userData.reach = at.r; this.group.add(o); this.rooms.push({ o, at: at.c, near: true }); this.updaters.push((t) => { if (o.visible) update(t); }); }
   /** The open topic, for the screen in the data hall, and whether movement is switched off. */
   topic: string | null = null; still = false;
   gardens: Garden[] = []; anchors!: Anchors;
@@ -151,6 +171,8 @@ export class World {
     // Indoors: a white strip light, and the window's glow while there is daylight.
     indoor.uLampC.value.set('#fff0da').multiplyScalar(theme === 'dark' ? 9 : 11); indoor.uWinC.value.set(theme === 'dark' ? '#ff9a5a' : '#cfe0f2').multiplyScalar(theme === 'dark' ? 0.5 : 5); indoor.uSkyIn.value = theme === 'dark' ? 0.6 : 0.5;
     hallLight.uLampC.value.set('#eef4ff').multiplyScalar(74); hallLight.uWinC.value.set('#bfe8d6').multiplyScalar(13); hallLight.uSkyIn.value = theme === 'dark' ? 1.6 : 0.75;
+    floorLight.uLampC.value.set('#fff3e2').multiplyScalar(theme === 'dark' ? 34 : 36); floorLight.uWinC.value.set(theme === 'dark' ? '#6f86b8' : '#dbe8f6').multiplyScalar(theme === 'dark' ? 6 : 26); floorLight.uSkyIn.value = theme === 'dark' ? 1.3 : 1.05;
+    if (office.ceil) { office.ceil.emissiveIntensity = L.lamps * 1.1; office.floor!.emissiveIntensity = L.lamps * 0.3; office.strip!.emissiveIntensity = L.lamps ? 6 : 1.1; office.screen!.emissiveIntensity = L.lamps ? 0.7 : 0.9; }
     this.shadowKey = '';
   }
 
@@ -171,7 +193,8 @@ export class World {
       sh.normalBias = q / 900; sh.bias = inside ? -0.000006 : -0.0004; this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(LOOKS[this.theme].sky.sun, 1800); this.sun.target.updateMatrixWorld(); sh.needsUpdate = true;
     }
     if (this.veg?.update(cam.position, target)) sh.needsUpdate = true; this.veg?.grassAt(cam);
-    const near = Math.hypot(cam.position.x - 5130, cam.position.y - 34, cam.position.z - 325) < 300; if (near !== this.near) { this.near = near; for (const r of this.rooms) r.visible = near; sh.needsUpdate = true; }
+    for (const r of this.rooms) { const near = cam.position.distanceTo(r.at) < r.o.userData.reach; if (near !== r.near) { r.near = r.o.visible = near; sh.needsUpdate = true; } }
+    this.staffing(cam.position, t);
     if (this.thinOut(cam)) sh.needsUpdate = true;
     if (this.lite) { if (this.lite.update(cam, thin.uPx.value, this.thrift)) sh.needsUpdate = true; this.farm.pick(cam.position, this.lite.frustum); }
     for (const u of this.updaters) u(t, cam);

@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import type { World } from '../world/world';
+import { HQ } from '../world/campus';
 import { ground, curve, L400, L132, L33, L11, NORTH, NUC } from '../world/plan';
 import { READINGS, VOLTAGES, TIES } from '../data/voltages';
 import { billBreakdown } from '../data/billBreakdown';
@@ -104,11 +105,13 @@ export class Overlay {
     add(M, corridor(along([...L400], 0, 24), 62, seg('tnuos').color, 'tnuos')); add(M, corridor(along([...NORTH], 0, 24), 62, seg('tnuos').color, 'tnuos')); add(M, corridor(along([...NUC], 0, 24), 62, seg('tnuos').color, 'tnuos'));
     add(M, corridor(along([...L132], 0, 16), 34, seg('duos').color, 'duos')); add(M, corridor(along([...L33], 0, 12), 20, seg('duos').color, 'duos')); add(M, corridor(along([...L11], 0, 12), 16, seg('duos').color, 'duos'));
 
-    // Readings on their way to the data hall. The line starts at the topic's marker, so each can be traced to its meter.
-    const Q = this.sets.data, hall = v(5090, land(5090, 322) + 11, 322), send = (from: V3, k: keyof typeof READINGS, key: string, side = 0) => add(Q, ribbon(arc(from, hall, undefined, side), { color: READINGS[k].color, px: k === 'site' ? 3 : 3.4, speed: 300, gap: 150, ghost: 0.3, key, base: 0.5 }));
+    // Readings on their way: customers' go to the data company and on to Elexon, power stations' go straight to Elexon. Each line starts at its topic's marker, so it can be traced to a meter.
+    const Q = this.sets.data, co = v(5090, land(5090, 322) + 10, 322), hq = v(HQ.x, HQ.y + HQ.fh * HQ.floors + 3, HQ.z), send = (from: V3, k: keyof typeof READINGS, key: string, side = 0, to = k === 'site' ? co : hq, px = k === 'site' ? 3 : 3.4) => add(Q, ribbon(arc(from, to, undefined, side), { color: READINGS[k].color, px, speed: 300, gap: 150, ghost: 0.3, key, base: 0.5 }));
     for (const id of ['offshore-wind', 'nuclear', 'gas-generation', 'interconnectors', 'grid-supply-point']) send(pinPoint(id), 'plant', 'two-meters adding-up');
-    for (const id of ['embedded-generation', 'anaerobic-digestion']) send(pinPoint(id), 'site', 'two-meters data-service data-platform');
-    for (const [x, z] of [[4350, -250], [4480, -330], [4600, -190], [4700, -300], [4830, -120], [4560, 20], [5262, 430], [5385, 430], [5357, 326], [5215, 322]]) send(v(x, land(x, z) + 9, z), 'site', 'two-meters data-service data-platform metering-service');
+    for (const id of ['embedded-generation', 'anaerobic-digestion']) send(pinPoint(id), 'site', 'two-meters data-service');
+    for (const [x, z] of [[4350, -250], [4480, -330], [4600, -190], [4700, -300], [4830, -120], [4560, 20], [5262, 430], [5385, 430], [5357, 326], [5215, 322]]) send(v(x, land(x, z) + 9, z), 'site', 'two-meters data-service metering-service');
+    for (const [i, s] of [-0.1, 0, 0.1].entries()) send(co.clone().add(v(i * 9 - 9, 0, -12)), 'site', 'data-platform adding-up', s, hq.clone().add(v(i * 9 - 9, 0, 14)), 4.2);
+    send(hq, 'site', 'data-platform', -0.1, pinPoint('supplier'));
     send(pinPoint('supplier'), 'trades', 'contracted-used imbalance-bill settlement-runs', 0.08);
 
     const W = this.sets.who, tie = (a: string, b: string, k: keyof typeof TIES) => add(W, ribbon(arc(pinPoint(a), pinPoint(b), 60), { color: TIES[k].color, px: 3, dash: 40, gap: 200, speed: 60, ghost: 0.4, key: `${a} ${b}`, base: 0.85 }));

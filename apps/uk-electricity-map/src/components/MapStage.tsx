@@ -10,10 +10,13 @@ import posterLight from '../assets/poster-light.jpg';
 import posterDark from '../assets/poster-dark.jpg';
 
 /**
- * The 3D bundle is a separate chunk, fetched only when the visitor asks for
- * it. Until then the page costs one picture.
+ * The 3D bundle is a separate chunk, fetched only when the visitor points at,
+ * touches or tabs to the picture. Until then the page costs one picture.
  */
-const Scene = lazy(() => import('../scene/Scene'));
+const fetchScene = () => import('../scene/Scene');
+const Scene = lazy(fetchScene);
+/** A head start while someone is still choosing. If it fails, pressing a button tries again. */
+const headStart = () => { fetchScene().catch(() => {}); };
 /** The same content in words. Offered only where the map cannot be shown. */
 const ContentArticle = lazy(() => import('./ContentArticle'));
 
@@ -76,7 +79,7 @@ export default function MapStage() {
     <>
     <section className="uem-stage" aria-label="Interactive map">
       {!shown && (
-        <div className="uem-poster">
+        <div className="uem-poster" onPointerEnter={ok ? headStart : undefined} onFocus={ok ? headStart : undefined}>
           <img className="uem-poster__art" src={poster} width={1920} height={1080} alt="Rendered view of pylons crossing farmland, with a power station and an offshore wind farm on the horizon" />
           {ok ? (
             <div className="uem-poster__pick">

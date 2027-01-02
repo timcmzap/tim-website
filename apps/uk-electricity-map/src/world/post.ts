@@ -60,6 +60,8 @@ export class Post {
   /** Scene depth, for anything drawn over the finished picture. */
   get depth(): THREE.Texture { return this.rt.depthTexture!; }
   size(w: number, h: number) { if (this.rt.width === w && this.rt.height === h) return; this.rt.setSize(w, h); this.ao.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1); this.one.setSize(Math.max(2, w >> 4), Math.max(2, h >> 4)); if (this.hi) this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); }
+  /** Runs `f` as if drawing into the picture, and starts on this class's own shaders. */
+  warm(f: () => void) { const gl = this.gl; gl.setRenderTarget(this.rt); f(); for (const m of [this.mAo, this.mBlur, this.mDown, this.mUp, this.mGlow]) { this.quad.material = m; gl.compile(this.scene2, this.cam2); } gl.setRenderTarget(null); this.quad.material = this.mOut; gl.compile(this.scene2, this.cam2); }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.gl.setRenderTarget(to); this.gl.render(this.scene2, this.cam2); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, t: number) {
     const gl = this.gl, u = (m: THREE.ShaderMaterial) => m.uniforms; const s = gl.getDrawingBufferSize(new THREE.Vector2()); this.size(s.x, s.y);
