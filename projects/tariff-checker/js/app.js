@@ -1022,3 +1022,10 @@ const panels = pager({ tabs: $('#tabs'), strip: $('#strip'), stage: $('#stage'),
 streetBusy = lightStreet($('#street'));
 document.querySelectorAll('[data-licence]').forEach(el => el.append($('#licence').content.cloneNode(true)));
 history.replaceState({ view: 'start' }, '', location.pathname);
+
+// A postcode typed on the homepage. It is read once, then deleted.
+try {
+  const sent = sessionStorage.getItem('checker-postcode');
+  sessionStorage.removeItem('checker-postcode');
+  if (sent) { $('#postcode').value = sent; $('#postcode-form').requestSubmit(); }
+} catch { /* storage is blocked, so they can type it here */ }

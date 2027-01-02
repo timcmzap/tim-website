@@ -23,6 +23,24 @@
     }
     .hero__inner { position: relative; z-index: 2; }
 
+    /* The tariff checker's postcode box, above its street of homes. */
+    .checker { overflow: hidden; padding-top: 48px; border-radius: var(--radius-md); background: var(--bg-2); }
+    .checker__form { display: flex; align-items: center; gap: 10px; max-width: 480px; margin: 0 auto; padding: 6px 6px 6px 24px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 999px; }
+    .checker__form:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .checker__form input { flex: 1; min-width: 0; height: 48px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 500 1.1rem var(--font-body); }
+    .checker__form input::placeholder { color: var(--ink-2); font-weight: 400; opacity: 1; }
+    .checker__form .btn { flex: none; }
+    .checker__street { --h: clamp(170px, 20vw, 250px); position: relative; height: var(--h); margin-top: 28px; }
+    .checker__street img { position: absolute; top: 0; left: 50%; height: var(--h); width: auto; max-width: none; transform: translateX(-50%); }
+    .checker .by-dusk, [data-theme="dark"] .checker .by-day { display: none; }
+    [data-theme="dark"] .checker .by-dusk { display: block; }
+    @media (max-width: 560px) {
+      .checker { padding: 24px 16px 0; }
+      .checker__form { padding-left: 16px; gap: 6px; }
+      .checker__form input { font-size: 1rem; }
+      .checker__form .btn { padding-left: 15px; padding-right: 15px; }
+    }
+
     /* The map, inside the homepage. It brings its own styles; these fit it to the column. */
     .map-link { display: grid; place-items: center; height: clamp(320px, calc(100svh - 400px), 600px); border-radius: var(--radius-md); background: #1b2126; color: #f4f1ec; font-weight: 500; }
     #uk-electricity-map-root .uem-hero { display: none; }
@@ -71,6 +89,36 @@
   </div>
 </header>
 
+<section class="section" id="tariff-checker">
+  <div class="container">
+    <div class="section__header">
+      <div>
+        <div class="eyebrow">Tariff checker</div>
+        <h2>Find a cheaper energy tariff</h2>
+      </div>
+      <a href="projects/tariff-checker/" class="section__link">Open the full page →</a>
+    </div>
+    <p class="lead" style="margin-bottom: 32px;">Enter your postcode and I’ll estimate what your home uses, price it on today’s tariffs and show any grants you might get. It’s free, and you don’t need an account.</p>
+    <div class="checker">
+      <!-- The box has no name, so a postcode never ends up in a web address. -->
+      <form class="checker__form" id="checker-form" action="projects/tariff-checker/">
+        <input id="checker-postcode" type="text" aria-label="Your postcode" placeholder="Your postcode" autocomplete="postal-code" autocapitalize="characters" spellcheck="false" maxlength="9" />
+        <button class="btn btn--primary" type="submit">Find my home</button>
+      </form>
+      <div class="checker__street" aria-hidden="true">
+        <picture class="by-day">
+          <source media="(max-width: 820px)" srcset="projects/tariff-checker/img/street-day-on-small.webp" width="1820" height="600" />
+          <img src="projects/tariff-checker/img/street-day-on.webp" srcset="projects/tariff-checker/img/street-day-on.webp 1x, projects/tariff-checker/img/street-day-on-2x.webp 2x" width="2730" height="300" alt="" loading="lazy" />
+        </picture>
+        <picture class="by-dusk">
+          <source media="(max-width: 820px)" srcset="projects/tariff-checker/img/street-dusk-on-small.webp" width="1820" height="600" />
+          <img src="projects/tariff-checker/img/street-dusk-on.webp" srcset="projects/tariff-checker/img/street-dusk-on.webp 1x, projects/tariff-checker/img/street-dusk-on-2x.webp 2x" width="2730" height="300" alt="" loading="lazy" />
+        </picture>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section" id="uk-electricity-map">
   <div class="container">
     <div class="section__header">
@@ -111,6 +159,13 @@
 </footer>
 
 <script src="assets/main.js"></script>
+<script>
+/* Hands the postcode to the checker, which reads it once and deletes it. */
+document.getElementById('checker-form').addEventListener('submit', function() {
+  const postcode = document.getElementById('checker-postcode').value.trim();
+  try { if (postcode) sessionStorage.setItem('checker-postcode', postcode); } catch (e) { /* they can type it again there */ }
+});
+</script>
 <script>
 /* Loads the map as you scroll towards it. Its file names change with every build,
    so read them from its own page rather than copying them here. */
