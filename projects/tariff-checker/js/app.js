@@ -399,7 +399,8 @@ function drawSetup() {
       ${choices('smartcharge', 'Can your supplier control the charging?', [['yes', 'Yes'], ['maybe', 'Not sure'], ['no', 'No']], { cls: 'ask--seg', hint: 'Some of the cheapest tariffs only work with certain cars and chargers.', value: state.smartcharge == null ? 'maybe' : state.smartcharge ? 'yes' : 'no' })}
     </div>`;
 }
-const setupHint = h => (h.was ? '<p class="hint">I’ve swapped the heating on your certificate for a heat pump.</p>'
+const OLD_HEATING = { gas: 'gas boiler', storage: 'storage heaters', electric: 'electric heaters', communal: 'shared heating' };
+const setupHint = h => (h.was ? `<p class="hint">I’ve swapped ${h.fromEpc ? 'the heating on your certificate' : `your ${OLD_HEATING[h.was] || 'heating'}`} for a heat pump.</p>`
   : h.fromEpc && h.heating === 'heatpump' ? '<p class="hint">Your certificate says you have a heat pump. It can’t tell me about a car.</p>' : '');
 
 $('#setup').addEventListener('submit', e => e.preventDefault());
