@@ -75,7 +75,7 @@ The big picture on the result page is `{name}-{day|dusk}-on-big.webp`. The label
 | Prices | Octopus, E.ON Next and EDF price feeds, fetched live | Constantly |
 | A year of Agile | Octopus price feed, fetched live when someone opens that section (`js/agile.js`) | Moves on by itself each month |
 | When heating happens | Met Office Central England Temperature, 1991 to 2020 | Never |
-| Car, heat pump and solar tariffs I can't price | Suppliers' own pages, listed in `UNPRICED` in `js/app.js` | Re-read each link now and then. Last read 28 December 2026 |
+| Car, heat pump and solar tariffs I can't price | Suppliers' own pages, listed in `UNPRICED` in `js/app.js` | Re-read each link now and then. Last read 28 December 2026, and EV Optimise on 2 January 2027 |
 | British Gas and Fuse | A quote the reader types in, then the official feed | See above |
 | Similar homes | DESNZ NEED 2026, in `projects/tariff-checker/data/` | Yearly. Download the new tables, then run `tools/build-usage-data.py` |
 | Ratings, improvements, costs and savings | The home's own certificate, read by `server/epc.mjs`. Shown as the assessor's guide, with the year | With each new certificate |

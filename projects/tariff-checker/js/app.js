@@ -617,18 +617,21 @@ function tariffRow(o, r, gas, max) {
 const costCell = (cost, max) => `<strong>${gbp(cost.total)}</strong><span class="mini" aria-hidden="true"><i class="elec" style="width:${(cost.electricity / max) * 100}%"></i>${cost.gas > 0 ? `<i class="gas" style="width:${(cost.gas / max) * 100}%"></i>` : ''}</span>`;
 
 /* Tariffs made for a car, a heat pump or solar whose prices I can't read. I read
- * each supplier's page on 28 December 2026. ScottishPower's came from a search,
- * as its site turns scripts away. No prices here, because they'd go stale. */
+ * each supplier's page on 28 December 2026, and EV Optimise's on 2 January 2027.
+ * ScottishPower's site turns scripts away, so open its pages in a browser. No
+ * prices here, because they'd go stale.
+ *   smartcharge: only works if the supplier can control the car or charger */
 const UNPRICED = [
   { for: 'ev', name: 'British Gas EV Power', what: 'Cheap from midnight to 5am, with any car', url: 'https://www.britishgas.co.uk/energy/ev-tariff.html' },
-  { for: 'ev', name: 'OVO Charge Anytime', what: 'An add-on that makes your car’s smart charging cheaper, day or night', url: 'https://www.ovoenergy.com/electric-cars/charge-anytime' },
+  { for: 'ev', smartcharge: true, name: 'OVO Charge Anytime', what: 'An add-on that makes your car’s smart charging cheaper, day or night', url: 'https://www.ovoenergy.com/electric-cars/charge-anytime' },
   { for: 'ev', name: 'ScottishPower EV Saver', what: 'Cheap from midnight to 5am', url: 'https://www.scottishpower.co.uk/electric-vehicle/tou-tariff' },
+  { for: 'ev', smartcharge: true, name: 'ScottishPower EV Optimise', what: 'An add-on that makes your car’s smart charging cheaper, day or night. You can’t have it with EV Saver', url: 'https://www.scottishpower.co.uk/ev-optimise' },
   { for: 'heatpump', name: 'British Gas Heat Power', what: 'Half price from midnight to 7am and 1pm to 4pm', url: 'https://www.britishgas.co.uk/energy/heat-pump-tariff.html' },
   { for: 'heatpump', name: 'ScottishPower Heat Pump Saver', what: 'Cheap from 11am to 4pm', url: 'https://www.scottishpower.co.uk/heat-pump-tariff' },
   { for: 'solar', name: 'E.ON Next Optimise', what: 'Prices change every half hour, and its app runs your battery around them', url: 'https://www.eonnext.com/tariffs/next-optimise' },
   { for: 'solar', name: 'Octopus Flux', what: 'Cheap from 2am to 5am, and pays you most for what you send back from 4pm to 7pm', url: 'https://octopus.energy/smart/flux/' },
 ];
-const unpricedRows = kinds => `<ul class="unpriced">${UNPRICED.filter(u => kinds.includes(u.for)).map(u => `<li><span class="row__name"><strong>${u.name}</strong><small>${u.what}</small></span>${outLink(u.url, `See it<span class="sr">: ${u.name}</span>`)}</li>`).join('')}</ul>`;
+const unpricedRows = kinds => `<ul class="unpriced">${UNPRICED.filter(u => kinds.includes(u.for) && !(u.smartcharge && state.smartcharge === false)).map(u => `<li><span class="row__name"><strong>${u.name}</strong><small>${u.what}</small></span>${outLink(u.url, `See it<span class="sr">: ${u.name}</span>`)}</li>`).join('')}</ul>`;
 
 function drawFit(r) {
   const heatpump = state.home.heating === 'heatpump', { ev } = state.people;
