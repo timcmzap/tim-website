@@ -82,7 +82,8 @@ def additions(d, n, items=ITEMS):
 if __name__ == '__main__' and sys.argv[1] == 'add':  # python3 finish.py add <dir> <site folder> <name> [...]
     d, site = sys.argv[2:4]
     for n in sys.argv[4:]:
-        for it, when, base, full, box in additions(d, n):
+        n, _, only = n.partition(':')  # semi:ev does just the car
+        for it, when, base, full, box in additions(d, n, [only] if only else ITEMS):
             L = layer(base, full, box); webp(L, f'{site}/img/{n}-{when}-{it}.webp', 1080, 80); back = L[..., :3] * L[..., 3:] + (1 - L[..., 3:]) * base[..., :3] * base[..., 3:]; off = np.abs(back - full[..., :3] * full[..., 3:]).max(-1)
             print(n, it, when, f'{(L[..., 3] > .02).mean() * 100:.1f}% of the picture, furthest from the real thing: {np.percentile(off, 99.9):.3f}')
 

@@ -70,6 +70,8 @@ The names are `street`, `detached`, `semi`, `end`, `mid`, `bungalow`, `flats` an
 
 When someone says they have one, it appears on their house. `render/extras.js` has the models and where each stands on each home. Each is traced in place with the same light as the house, then saved as a see-through layer, `{name}-{day|dusk}-{solar|battery|heatpump|ev}.webp`, so any mix can sit over the plain picture. Keep them from overlapping each other.
 
+The car is an electric Porsche Macan in pine green, modelled in `render/macan.js` with no badges. To look at it on its own, trace `macan-side`, `macan-front` or `macan-rear`. The older hatchbacks in `street.js` are only on the first page's street.
+
 Trace the plain home and the additions, then turn them into layers. `only` skips the parts of the picture that don't change.
 
 ```bash
@@ -77,7 +79,7 @@ node apps/tariff-checker/render/render.mjs /tmp/homes '[["semi",{"spp":220}],["s
 ```
 
 ```bash
-python3 apps/tariff-checker/render/finish.py add /tmp/homes projects/tariff-checker semi
+python3 apps/tariff-checker/render/finish.py add /tmp/homes projects/tariff-checker semi      # or semi:ev for just the car
 ```
 
 The last command wants all four additions. If you change a home or its camera, redo its layers too. Don't run this alongside other heavy graphics work, as the chip can reset and take other apps' windows with it.

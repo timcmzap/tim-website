@@ -121,6 +121,8 @@ def('ghostWin', 'plain', '#2a3036', undefined, { flag: 1, rough: 0.2 });
 def('ghostTree', 'plain', '#35451f', undefined, { flag: 1 });
 def('page', 'plain', '#b8b2a6', undefined, { flag: 2, rough: 1 });
 def('carDeep', 'car', '#17395a', undefined, { rough: 0.2, f0: 0.05 });
+def('carPine', 'car', '#05291b', undefined, { rough: 0.2, f0: 0.05 });
+def('alloyDark', 'plain', '#3a3d40', undefined, { rough: 0.35, metal: 1 });
 
 export const id = name => { if (!(name in index)) throw new Error(`no material ${name}`); return index[name]; };
 export const table = () => new Float32Array(list.flat());
