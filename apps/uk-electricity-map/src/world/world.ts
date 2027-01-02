@@ -18,6 +18,7 @@ import { Vegetation } from './veg';
 import { Kit } from './kit';
 import { coastalSubstation, gridSupplyPoint, bulkSupplyPoint, primarySubstation } from './subs';
 import { nuclear, gasStation, converter, batteries, solarFarm, poleLine } from './plants';
+import { digesterPlant } from './digester';
 import { L33, L11 } from './plan';
 import { town, dressGardens, type Garden } from './town';
 import { parkCars } from './cars';
@@ -73,7 +74,7 @@ export class World {
         g.add(this.line400.group, this.lineNorth.group, this.lineNuc.group, this.line132.group);
       }],
       ['Equipping substations', () => this.site((k) => { coastalSubstation(k); }, (k) => gridSupplyPoint(k), (k) => bulkSupplyPoint(k), (k) => primarySubstation(k))],
-      ['Building power stations', () => this.site((k) => nuclear(k), (k) => { this.stacks = gasStation(k); }, (k) => converter(k), (k) => batteries(k), (k) => { g.add(solarFarm(k)); })],
+      ['Building power stations', () => this.site((k) => nuclear(k), (k) => { this.stacks = gasStation(k); }, (k) => converter(k), (k) => batteries(k), (k) => { g.add(solarFarm(k)); }, (k) => digesterPlant(k))],
       ['Building the town', () => this.site((k) => { this.gardens = town(k); })],
       ['Fitting out the industrial estate', () => this.site((k) => { const e = estate(k); this.anchors = e.anchors; this.group.add(e.signs); this.gardens.push({ trees: e.trees, hedges: [] }); })],
       ['Setting wood poles', () => this.site((k) => { this.line33 = poleLine(k, L33, 33); }, (k) => { this.line11 = poleLine(k, L11, 11, [3]); })],

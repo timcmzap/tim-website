@@ -13,7 +13,7 @@ import { v, rod, type V3 } from './gfx';
 import { T } from './textures';
 import { std, inAir } from './patch';
 import type { Mats } from './materials';
-import { ground, heights, GRID, reserved, PADS, coast, L400, NORTH, NUC, L132, SOLAR } from './plan';
+import { ground, heights, GRID, reserved, cleared, PADS, coast, L400, NORTH, NUC, L132, SOLAR } from './plan';
 import { inside, EXTENT, type Land } from './land';
 import type { Quality } from './world';
 
@@ -93,7 +93,7 @@ export class Vegetation {
   }
 
   private key = (x: number, z: number) => Math.floor((x + 2000) / 120) * 1000 + Math.floor((z + 6000) / 120);
-  add(x: number, z: number, k: number, s: number, r: () => number) { const i = this.trees.length; this.trees.push({ x, z, y: ground(x, z) - 0.1, k, s, rot: r() * 6.28 }); const c = this.key(x, z), l = this.cells.get(c); if (l) l.push(i); else this.cells.set(c, [i]); }
+  add(x: number, z: number, k: number, s: number, r: () => number) { const rot = r() * 6.28; if (cleared(x, z, 5)) return; const i = this.trees.length; this.trees.push({ x, z, y: ground(x, z) - 0.1, k, s, rot }); const c = this.key(x, z), l = this.cells.get(c); if (l) l.push(i); else this.cells.set(c, [i]); }
 
   plant(keep: (x: number, z: number) => boolean) {
     const r = rng(77), hi = this.quality === 'high';
@@ -120,7 +120,21 @@ export class Vegetation {
     for (let i = 0; i < 260; i++) { const t = i / 260, W = SOLAR.w / 2 + 9, D = SOLAR.d / 2 + 9, q = t * 4, e = q % 1, [x, z] = q < 1 ? [-W + 2 * W * e, -D] : q < 2 ? [W, -D + 2 * D * e] : q < 3 ? [W - 2 * W * e, D] : [-W, D - 2 * D * e]; if (!this.land.roadSet(SOLAR.x + x, SOLAR.z + z)) this.add(SOLAR.x + x + r() * 2, SOLAR.z + z + r() * 2, 2, 0.42 + r() * 0.2, r); }
   }
 
+  /** Thin out the hedges on the digester's field, then screen the plant with its own planting. */
+  private digesterField() {
+    const p = PADS.ad, q = rng(4108), out: typeof this.hedgeSegs = [];
+    for (const h of this.hedgeSegs) {
+      if (Math.min(h.a[0], h.b[0]) > p.x + 200 || Math.max(h.a[0], h.b[0]) < p.x - 200 || Math.min(h.a[1], h.b[1]) > p.z + 150 || Math.max(h.a[1], h.b[1]) < p.z - 150) { out.push(h); continue; }
+      const n = Math.ceil(h.L / 2), at = (i: number): [number, number] => [h.a[0] + ((h.b[0] - h.a[0]) * i) / n, h.a[1] + ((h.b[1] - h.a[1]) * i) / n]; let s = -1;
+      for (let i = 0; i <= n; i++) { const [x, z] = at(i), ok = !cleared(x, z, 4); if (ok && s < 0) s = i; if ((!ok || i === n) && s >= 0) { const e = ok ? i : i - 1; if (e - s > 2) out.push({ ...h, a: at(s), b: at(e), L: ((e - s) * h.L) / n }); s = -1; } }
+    }
+    this.hedgeSegs = out; const W = p.w / 2 + 9, D = p.d / 2 + 9;
+    const edge = (a: [number, number], b: [number, number]) => this.hedgeSegs.push({ a, b, L: Math.hypot(b[0] - a[0], b[1] - a[1]), H: 2, W: 1 }); edge([p.x - W, p.z - D], [p.x + W, p.z - D]); edge([p.x - W, p.z - D], [p.x - W, p.z + D]); edge([p.x - W, p.z + D], [p.x + W, p.z + D]); edge([p.x + W, p.z - D], [p.x + W, 658]); edge([p.x + W, 678], [p.x + W, p.z + D]);
+    for (let x = -W; x <= W; x += 11) if (q() < 0.72) this.add(p.x + x + q() * 5, p.z - D - 4 - q() * 5, q() < 0.5 ? 0 : 1, 0.55 + q() * 0.4, q); for (let z = -D; z <= D; z += 12) if (q() < 0.6) this.add(p.x - W - 3 - q() * 4, p.z + z, q() < 0.5 ? 2 : 1, 0.5 + q() * 0.4, q);
+  }
+
   build() {
+    this.digesterField();
     const maps = SPECIES.map((s, i) => T.leaves(90 + i, s.pal, s.leaf[0], s.leaf[1])), mats = maps.map(leafMat);
     const mk = (i: number, cap: number) => { const M = this.models[i], leaf = new THREE.InstancedMesh(M.leaf, mats[i], cap), wood = new THREE.InstancedMesh(M.wood, this.m.trunk, cap); for (const x of [leaf, wood]) { x.castShadow = true; x.receiveShadow = x === wood; x.count = 0; x.frustumCulled = false; this.group.add(x); } leaf.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: maps[i], alphaTest: 0.42 }); return { leaf, wood }; };
     this.near = SPECIES.map((_, i) => mk(i, this.cap)); this.bush = mk(2, this.quality === 'high' ? 2600 : 260); this.bush.leaf.geometry = hedgeModel(); this.bush.leaf.receiveShadow = true;

@@ -95,6 +95,8 @@ export class Overlay {
     cable([[2700, 620], [2790, 440], [3300, 330], [3600, 260], [3872, 310]], V.v33.color, 2.8); cable([[3130, 372], [3110, 290], [3150, 226]], V.v33.color, 2.8); cable([[5030, 372], [5090, 366], [5155, 352]], V.v11.color, 2.8);
     cable([[4362, 280], [4420, 170], [4470, 108], [4400, 20], [4384, -60], [4380, -150], [4560, -160], [4790, -178]], V.v11.color, 2.4);
 
+    cable([[4339, 699], [4352, 672], [4420, 666], [4452, 600], [4476, 470], [4458, 340], [4364, 296]], V.v11.color, 2.8);
+
     const M = this.sets.money, seg = (id: string) => billBreakdown.segments.find((s) => s.nodeId === id)!;
     const cust = pinPoint('the-bill').add(v(0, -46, 0)), sup = pinPoint('supplier'), width = (p: number) => 2.4 + Math.sqrt(p) * 1.35;
     add(M, ribbon(arc(cust, sup, 120), { color: '#F2EEE6', px: width(100), speed: 90, gap: 120, ghost: 0.35, key: 'supplier the-bill', base: 0.8 }));

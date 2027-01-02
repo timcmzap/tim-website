@@ -2,10 +2,10 @@
 
 Claims in the UK electricity map that could not be pinned to a primary source, or
 that will move. Everything else was checked against the source shown on its topic,
-on the date in its `verifiedOn` field (18 of 45 topics still carry 10 August 2026;
-the rest were checked on 27 December 2026).
+on the date in its `verifiedOn` field (18 of 46 topics still carry 10 August 2026;
+`anaerobic-digestion` was checked on 2 January 2027, the rest on 27 December 2026).
 
-Last reviewed: **2026-12-27**
+Last reviewed: **2026-12-27** (one topic added 2027-01-02)
 
 ---
 
@@ -23,6 +23,7 @@ Last reviewed: **2026-12-27**
 | Faults cleared in about a tenth of a second | `substation` | General engineering knowledge | A Grid Code or National Grid reference |
 | G98 / G99 description | `behind-the-meter` | General knowledge; the linked source is Ofgem's RIIO-ED2 page | ENA engineering recommendations |
 | Triads ended for the main TNUoS charge in April 2023, and what remains for the locational part | `tnuos` | Ofgem's Targeted Charging Review covers the first half | CUSC Section 14 |
+| The digester needs feeding every day and runs day and night; spare heat improves the economics | `anaerobic-digestion` | General engineering knowledge. Plant counts, gas use and methane content come from the linked briefing; the 35–40% efficiency is DUKES 2026 chapter 6, for renewable fuels generally | An operator or ADBA reference |
 | Battery duration of one to two hours | `storage` | Commonly reported | A NESO or DESNZ fleet figure |
 | Iberdrola's majority stake in SP Electricity North West | `network-owners` | Search result only; the site refused automated reading | The Iberdrola or CMA page |
 | CCGT efficiency, substation layout, MPAN structure | `gas-generation`, `substation`, `mpan` | Wikipedia | Manufacturer data, National Grid, the REC |

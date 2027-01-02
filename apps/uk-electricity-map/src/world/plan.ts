@@ -23,6 +23,7 @@ export const PADS: Record<string, Pad> = {
   bess:      { id: 'bess',      x: 3170, z: 430,   w: 190, d: 110, y: 26 },
   bsp:       { id: 'bsp',       x: 3925, z: 330,   w: 110, d: 90,  y: 30 },
   primary:   { id: 'primary',   x: 4330, z: 285,   w: 54,  d: 44,  y: 31, blend: 40 },
+  ad:        { id: 'ad',        x: 4285, z: 650,   w: 230, d: 170, y: 34.6, blend: 45 },
   estate:    { id: 'estate',    x: 5240, z: 330,   w: 420, d: 260, y: 33 },
   town:      { id: 'town',      x: 4600, z: -190,  w: 900, d: 620, y: 32, blend: 260 },
 };
@@ -101,6 +102,7 @@ export const ROADS: Road[] = [
   { id: 'a-bess', w: 5, kind: 'access', pts: [[3205, 306], [3210, 340], [3210, 376]] },
   { id: 'a-solar', w: 4.4, kind: 'access', pts: [[2640, 330], [2650, 480], [2640, 590]] },
   { id: 'a-bsp', w: 5, kind: 'access', pts: [[3560, 190], [3700, 300], [3820, 332], [3870, 332]] },
+  { id: 'a-ad', w: 5.5, kind: 'access', pts: [[4396, 669], [4418, 668], [4438, 667]] },
   // Town
   { id: 'high', w: 7.3, kind: 'street', lines: true, pave: true, pts: [[4170, -112], [4330, -150], [4560, -160], [4790, -178], [4940, -160], [5060, -120]] },
   { id: 's1', w: 5.6, kind: 'street', pave: true, pts: [[4300, -144], [4290, -250], [4310, -350], [4350, -440]] },
@@ -141,6 +143,14 @@ export const CUSTOMER = new THREE.Vector3(5210, 33, 332);
 
 /** Areas fields, hedges and trees must keep out of. */
 export function reserved(x: number, z: number, m = 0): boolean {
-  for (const p of Object.values(PADS)) if (Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m) return true;
+  for (const p of Object.values(PADS)) if (p.id !== 'ad' && Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m) return true;
   return Math.abs(x - SOLAR.x) < SOLAR.w / 2 + m && Math.abs(z - SOLAR.z) < SOLAR.d / 2 + m;
 }
+
+/**
+ * The digester plant was added after the countryside had been planted. Every
+ * tree is drawn from one sequence of random numbers, so treating this site like
+ * the others would reshuffle the whole landscape. It is cleared afterwards
+ * instead: same numbers, nothing standing here.
+ */
+export const cleared = (x: number, z: number, m = 0) => { const p = PADS.ad; return (Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m) || (x > p.x && x < 4446 && Math.abs(z - 668) < 7 + m); };

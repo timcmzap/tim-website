@@ -12,7 +12,7 @@ export type VoltageKey = keyof typeof VOLTAGES;
 /** Which colour each physical marker takes. */
 export const nodeVoltage: Record<string, VoltageKey> = {
   'offshore-wind': 'dc', interconnectors: 'dc', nuclear: 'v400', 'gas-generation': 'v400', substation: 'v400', 'transmission-network': 'v400', frequency: 'v400', constraints: 'limit',
-  'grid-supply-point': 'v132', storage: 'v33', 'embedded-generation': 'v33', 'dno-to-dso': 'v33', 'distribution-network': 'v11', 'low-voltage': 'v11', 'site-supply': 'v11', 'behind-the-meter': 'v11',
+  'grid-supply-point': 'v132', storage: 'v33', 'embedded-generation': 'v33', 'dno-to-dso': 'v33', 'distribution-network': 'v11', 'anaerobic-digestion': 'v11', 'low-voltage': 'v11', 'site-supply': 'v11', 'behind-the-meter': 'v11',
 };
 
 /** Links drawn between organisations. */

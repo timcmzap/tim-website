@@ -99,6 +99,10 @@ export function makeMaterials() {
     boards: m('boards', { ...tx(T.boards(), 0.5), roughness: 0.94 }),
     pole: m('pole', { ...tx(T.bark(), 0.35), color: '#a89a86', roughness: 0.95 }),
     trunk: m('trunk', { ...tx(T.bark(), 0.5), color: '#77705f', roughness: 0.96 }),
+    // Farm plant: roof membrane, chopped silage and the plastic sheet over it
+    membrane: m('membrane', { color: '#ffffff', roughness: 0.46 }),
+    silage: m('silage', { ...tx(T.gravel([[214, 204, 170], [178, 166, 128], [236, 226, 196], [140, 132, 96]]), 1), roughness: 1 }),
+    sheet: m('sheet', { color: '#1a1b1c', roughness: 0.58, side: THREE.DoubleSide }),
     // Glass and light
     glass: m('glass', { color: '#1b2329', roughness: 0.06, metalness: 0.0, envMapIntensity: 1.5 }),
     window: m('window', { color: '#20282e', roughness: 0.07, envMapIntensity: 1.4, emissive: '#ffb765', emissiveIntensity: 0 }),

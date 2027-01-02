@@ -46,7 +46,7 @@ export const sections: { id: string; mode: Mode; title: string; intro: string; n
   {
     id: 'distribution', mode: 'physical', title: 'Distribution',
     intro: 'Four steps down in voltage, and a network built for one-way flow learning to work both ways.',
-    nodeIds: ['embedded-generation', 'grid-supply-point', 'storage', 'distribution-network', 'low-voltage', 'connections-queue', 'dno-to-dso'],
+    nodeIds: ['embedded-generation', 'grid-supply-point', 'storage', 'distribution-network', 'anaerobic-digestion', 'low-voltage', 'connections-queue', 'dno-to-dso'],
   },
   {
     id: 'site', mode: 'physical', title: 'The customer’s site',
