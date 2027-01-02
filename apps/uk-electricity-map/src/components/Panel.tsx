@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { layers, nodeById, tourFor } from '../data/content';
+import { after, layers, nodeById, tourFor } from '../data/content';
 import { useStore } from '../store';
 import TopicBody from './TopicBody';
 
@@ -10,7 +10,7 @@ export default function Panel() {
   useEffect(() => { if (!n) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.uem-list')) openNode(null); if (inTour && e.key === 'ArrowRight' && e.target === title.current) goToStop(stopIndex + 1); if (inTour && e.key === 'ArrowLeft' && e.target === title.current) goToStop(stopIndex - 1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [n, openNode, inTour, stopIndex, goToStop]);
   useEffect(() => { if (!n) return; box.current?.scrollTo(0, 0); title.current?.focus({ preventScroll: true }); }, [n?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!n) return null;
-  const end = stopIndex === stops.length - 1, otherMode = mode === 'physical' ? 'commercial' : 'physical';
+  const end = stopIndex === stops.length - 1, otherMode = after(mode);
   return (
     <div className="uem-panel uem-ui" role="dialog" aria-modal="false" aria-labelledby="uem-panel-title">
       <div className="uem-panel__bar">

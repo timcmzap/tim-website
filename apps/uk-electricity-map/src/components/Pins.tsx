@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react';
 import { pinsFor } from '../data/content';
 import type { ContentNode } from '../data/types';
 import { segmentFor } from '../data/billBreakdown';
-import { nodeVoltage, TIES, VOLTAGES } from '../data/voltages';
+import { READINGS, nodeReading, nodeVoltage, TIES, VOLTAGES } from '../data/voltages';
 import { pins } from '../scene/pins';
 import { useStore } from '../store';
 import { landAt } from './landAt';
 
-const colour = (n: ContentNode) => n.mode === 'physical' ? VOLTAGES[nodeVoltage[n.id]]?.color ?? '#9AA3A8' : n.lens === 'who' ? (['desnz', 'lccc', 'neso'].includes(n.id) ? TIES.owns.color : TIES.regulates.color) : segmentFor(n.id)?.color ?? '#F2EEE6';
+const colour = (n: ContentNode) => n.mode === 'physical' ? VOLTAGES[nodeVoltage[n.id]]?.color ?? '#9AA3A8' : n.mode === 'data' ? READINGS[nodeReading[n.id] ?? 'site'].color : n.lens === 'who' ? (['desnz', 'lccc', 'neso'].includes(n.id) ? TIES.owns.color : TIES.regulates.color) : segmentFor(n.id)?.color ?? '#F2EEE6';
 
 function Pin({ n, active, rank }: { n: ContentNode; active: boolean; rank: number }) {
   const el = useRef<HTMLButtonElement>(null), stalk = useRef<HTMLSpanElement>(null), openNode = useStore((s) => s.openNode);

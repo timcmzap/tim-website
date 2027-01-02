@@ -1,8 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { content, layers, nodeById, sections, tourFor } from '../data/content';
+import { ORDER, content, layers, nodeById, sections, tourFor } from '../data/content';
 import { billBreakdown } from '../data/billBreakdown';
-import { TIES, VOLTAGES } from '../data/voltages';
-import type { Mode } from '../data/types';
+import { READINGS, TIES, VOLTAGES } from '../data/voltages';
 import { useStore } from '../store';
 
 /** The one big choice on the page. */
@@ -11,8 +10,8 @@ export function LayerSwitch() {
   return (
     <div className="uem-switchgroup">
       <div className="uem-switch" role="group" aria-label="Layer">
-        {(['physical', 'commercial'] as Mode[]).map((m) => (
-          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}><strong>{layers[m].title}</strong><span>{layers[m].blurb}</span></button>
+        {ORDER.map((m) => (
+          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} title={layers[m].blurb}><strong>{layers[m].title}</strong></button>
         ))}
       </div>
       {mode === 'commercial' && (
@@ -57,11 +56,12 @@ export function Key() {
   const { mode, lens, activeId } = useStore();
   if (nodeById(activeId)?.view.inside) return null; // no lines to explain indoors
   if (mode === 'commercial' && lens === 'money') return <BillBar />;
-  const rows = mode === 'physical' ? Object.values(VOLTAGES) : Object.values(TIES);
+  const rows = Object.values(mode === 'physical' ? VOLTAGES : mode === 'data' ? READINGS : TIES);
   return (
     <div className="uem-key uem-ui">
       <ul>{rows.map((r) => <li key={r.label}><i style={{ background: r.color }} />{r.label}</li>)}</ul>
       {mode === 'physical' && <p>Pulses show which way power is flowing. Dashed lines are buried or under the sea.</p>}
+      {mode === 'data' && <p>Pulses show which way the numbers travel. The data hall stands in for computers in many places.</p>}
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function Tools({ wrap }: { wrap: RefObject<HTMLDivElement> }) {
     <div className="uem-tools uem-ui">
       {list && !clean && (
         <div className="uem-list" role="dialog" aria-label="All topics">
-          {(['physical', 'commercial'] as Mode[]).map((m) => (
+          {ORDER.map((m) => (
             <div key={m} className={m === mode ? 'is-here' : ''}>
               <h3>{layers[m].title}</h3>
               {sections.filter((s) => s.mode === m).map((s) => <div key={s.id}><h4>{s.title}</h4><ul>{s.nodeIds.map((id) => <li key={id}><button aria-current={id === activeId} onClick={() => { openNode(id); setList(false); }}>{nodeById(id)!.title}</button></li>)}</ul></div>)}

@@ -2,10 +2,10 @@
 
 Claims in the UK electricity map that could not be pinned to a primary source, or
 that will move. Everything else was checked against the source shown on its topic,
-on the date in its `verifiedOn` field (18 of 46 topics still carry 10 August 2026;
-`anaerobic-digestion` was checked on 2 January 2027, the rest on 27 December 2026).
+on the date in its `verifiedOn` field (18 of 54 topics still carry 10 August 2026;
+`anaerobic-digestion` and the eight data topics were checked on 2 January 2027, the rest on 27 December 2026).
 
-Last reviewed: **2026-12-27** (one topic added 2027-01-02)
+Last reviewed: **2026-12-27** (nine topics added 2027-01-02)
 
 ---
 
@@ -23,6 +23,12 @@ Last reviewed: **2026-12-27** (one topic added 2027-01-02)
 | Faults cleared in about a tenth of a second | `substation` | General engineering knowledge | A Grid Code or National Grid reference |
 | G98 / G99 description | `behind-the-meter` | General knowledge; the linked source is Ofgem's RIIO-ED2 page | ENA engineering recommendations |
 | How the half-hourly meter is wired, sealed and tested; readings sent automatically | `behind-the-meter` | General metering knowledge. Size, display, import/export registers and 30-minute storage follow a manufacturer's brochure for a common British meter (Elster A1700). The meter shown is an unbranded example and every number on it is made up. | Elexon Codes of Practice 3, 5 and 10 |
+| Who appoints the Metering Service and Data Service: the customer, or the supplier if they have no contract | `metering-service` | EDF's page on deemed arrangements and its glossary; other suppliers' terms not checked | BSC Section J, or a second supplier |
+| The DIP sends each message to everyone entitled to it, and carries readings to both supplier and Elexon; it is replacing the DTN | `data-platform` | Supplier glossaries and a search summary of the programme's design documents | DIP Rules on bscdocs.elexon.co.uk |
+| 14 GSP Groups; losses added before the regional check; why the totals differ; correction shown as an even 2% for every supplier | `adding-up` | The matching is on Elexon's page. The rest is general knowledge, and real correction can fall unevenly by type of meter. | BSC Section S, Annex S-2 |
+| First imbalance bill about a month after the day | `imbalance-bill` | Search summary of an Elexon page | BSC Section N or the payment calendar |
+| Price set by the last 1 MWh; scarcity price built on £6,000/MWh; leftover cash shared by energy volume | `imbalance-bill` | Elexon pages read in summary only | Imbalance Pricing Guidance v17 |
+| Runs at about 4 and 15 working days, then about 2, 4 and 7 months | `settlement-runs` | MHHS Programme transition design v2.3 (March 2025) and Key milestones. **Two decisions are pending:** final run to 4 months (March 2027) and first payment run to 7 working days (June 2027). | Re-check the milestones page in April and July 2027 |
 | Triads ended for the main TNUoS charge in April 2023, and what remains for the locational part | `tnuos` | Ofgem's Targeted Charging Review covers the first half | CUSC Section 14 |
 | The digester needs feeding every day and runs day and night; spare heat improves the economics | `anaerobic-digestion` | General engineering knowledge. Plant counts, gas use and methane content come from the linked briefing; the 35–40% efficiency is DUKES 2026 chapter 6, for renewable fuels generally | An operator or ADBA reference |
 | Battery duration of one to two hours | `storage` | Commonly reported | A NESO or DESNZ fleet figure |

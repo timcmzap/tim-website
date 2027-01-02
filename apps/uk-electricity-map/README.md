@@ -21,6 +21,7 @@ apps/uk-electricity-map/          ← source (this directory)
   src/
     data/                         ← ALL the copy. Edit here.
       physical.ts                 ← 18 topics on the physical layer
+      readings.ts                 ← 8 topics on the data layer
       commercial.ts               ← 28 topics on the commercial layer
       content.ts                  ← section order, layer titles, the scale note
       billBreakdown.ts            ← the illustrative 24p bill
@@ -35,7 +36,8 @@ apps/uk-electricity-map/          ← source (this directory)
       plan.ts                     ← where everything is: sites, roads, lines
       land.ts sky.ts sea.ts veg.ts        ← ground, sky, water, trees and hedges
       steel.ts                    ← pylons, insulators, conductors
-      wind.ts plants.ts digester.ts subs.ts town.ts estate.ts meterroom.ts cars.ts
+      wind.ts plants.ts digester.ts subs.ts town.ts estate.ts cars.ts
+      indoors.ts meterroom.ts datahall.ts screens.ts   ← rooms you go inside
       textures.ts materials.ts    ← every texture is generated in code
       patch.ts post.ts            ← haze, cloud shadows, film curve, bloom
     assets/                       ← the two poster images

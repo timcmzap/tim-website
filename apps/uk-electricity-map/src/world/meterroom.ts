@@ -5,16 +5,12 @@
  * The meter is an unbranded example of the usual British type: 279 x 170 x
  * 81 mm, a two-line display, optical port and sealed covers. Numbers on the
  * display and the supply label are made up.
- *
- * The rest of the world is lit by one sun and one sky. Neither belongs in
- * here, so these materials damp the sky and add a ceiling light and the glow
- * of the window in their own shader. Nothing outside pays for it.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Kit, v, col, faces } from './kit';
 import { wall } from './town';
-import { std } from './patch';
+import { indoorMat, lamps } from './indoors';
 import { T } from './textures';
 import { PADS } from './plan';
 
@@ -23,18 +19,10 @@ const X = 5174.93, Z = 337.1, Y = PADS.estate.y;
 const A = { x0: -1.73, x1: 2.6, h: 2.8, d: 4.4 };
 /** The opening in the outside wall, measured along z. */
 export const WINDOW = { z: 338.6, w: 1.8, y: 1.0, h: 1.2 };
-export const inRoom = (p: THREE.Vector3, m = 0) => p.x > X + A.x0 - m && p.x < X + A.x1 + m && p.z > Z - m && p.z < Z + A.d + m && p.y > Y - m && p.y < Y + A.h + m;
 
-/** Set by the theme: ceiling light, window glow, and how much of the sky gets in. */
-export const indoor = { uLampC: { value: new THREE.Color() }, uWinC: { value: new THREE.Color() }, uSkyIn: { value: 0.3 }, uLampP: { value: v(X + 0.75, Y + 2.62, Z + 1.7) }, uWinP: { value: v(X + A.x0 + 0.1, Y + 1.7, Z + 1.5) } };
-const lit = (s: THREE.WebGLProgramParametersWithUniforms) => {
-  Object.assign(s.uniforms, indoor);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-    uniform vec3 uLampC, uWinC, uLampP, uWinP; uniform float uSkyIn;`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-    iblIrradiance = vec3(dot(iblIrradiance, vec3(0.3333))) * vec3(1.0, 0.98, 0.94) * uSkyIn; radiance = vec3(dot(radiance, vec3(0.3333))) * uSkyIn;
-    for (int i = 0; i < 2; i++) { vec3 tl = (viewMatrix * vec4(i == 0 ? uLampP : uWinP, 1.0)).xyz - geometryPosition; IncidentLight il; il.direction = normalize(tl); il.color = (i == 0 ? uLampC : uWinC) / (0.6 + dot(tl, tl)); il.visible = true; RE_Direct(il, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`);
-};
-const mat = (name: string, p: THREE.MeshStandardMaterialParameters) => std({ name, ...p }, 'indoor', lit);
+/** Ceiling light and window glow. Set by the theme. */
+export const indoor = lamps(v(X + 0.75, Y + 2.62, Z + 1.7), v(X + A.x0 + 0.1, Y + 1.7, Z + 1.5));
+const mat = indoorMat(indoor);
 
 /** 5 x 7 dot-matrix letters, one byte a column. */
 const DOTS: Record<string, string> = { ' ': '0000000000', '.': '0060600000', ':': '0036360000', '/': '2010080402', 0: '3E5149453E', 1: '00427F4000', 2: '4261514946', 3: '2141454B31', 4: '1814127F10', 5: '2745454539', 6: '3C4A494930', 7: '0171090503', 8: '3649494936', 9: '064949291E', A: '7E1111117E', B: '7F49494936', C: '3E41414122', D: '7F4141221C', E: '7F49494941', F: '7F09090901', H: '7F0808087F', I: '00417F4100', L: '7F40404040', M: '7F020C027F', N: '7F0408107F', O: '3E4141413E', P: '7F09090906', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', k: '7F10284400', h: '7F08040478' };

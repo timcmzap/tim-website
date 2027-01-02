@@ -23,7 +23,9 @@ import { L33, L11 } from './plan';
 import { town, dressGardens, type Garden } from './town';
 import { parkCars } from './cars';
 import { estate, type Anchors } from './estate';
-import { meterRoom, indoor, inRoom } from './meterroom';
+import { meterRoom, indoor } from './meterroom';
+import { dataHall, hallLight } from './datahall';
+import { roomAt } from './indoors';
 import type { Wire } from './steel';
 
 export type Quality = 'high' | 'low';
@@ -78,7 +80,8 @@ export class World {
       ['Building power stations', () => this.site((k) => nuclear(k), (k) => { this.stacks = gasStation(k); }, (k) => converter(k), (k) => batteries(k), (k) => { g.add(solarFarm(k)); }, (k) => digesterPlant(k))],
       ['Building the town', () => this.site((k) => { this.gardens = town(k); })],
       ['Fitting out the industrial estate', () => this.site((k) => { const e = estate(k); this.anchors = e.anchors; this.group.add(e.signs); this.gardens.push({ trees: e.trees, hedges: [] }); })],
-      ['Fitting the meter', () => { const k = new Kit(this.mats, this.wires), r = meterRoom(k); this.room = k.build(); this.room.add(r.extra); g.add(this.room); this.updaters.push((t) => { if (this.room!.visible) r.update(t); }); }],
+      ['Fitting the meter', () => { const k = new Kit(this.mats, this.wires), r = meterRoom(k); this.addRoom(k, r.extra, (t) => r.update(t)); }],
+      ['Switching on the data hall', () => { const k = new Kit(this.mats, this.wires), r = dataHall(k); this.addRoom(k, r.extra, (t) => r.update(t, this.topic, this.still)); }],
       ['Setting wood poles', () => this.site((k) => { this.line33 = poleLine(k, L33, 33); }, (k) => { this.line11 = poleLine(k, L11, 11, [3]); })],
       ['Stringing the wires', () => { g.add(this.wires.build(this.mats.wire)); }],
       ['Planting hedges', () => { this.veg = new Vegetation(this.gl, this.land, this.mats, this.quality); this.veg.plant(() => true); dressGardens(this.veg, this.gardens); }],
@@ -87,8 +90,11 @@ export class World {
     ];
   }
 
-  /** The meter room, drawn only when the camera is near the building. */
-  room?: THREE.Group;
+  /** Rooms you can go inside, drawn only when the camera is near the estate. */
+  private rooms: THREE.Group[] = []; private near = true;
+  private addRoom(k: Kit, extra: THREE.Group, update: (t: number) => void) { const r = k.build(); r.add(extra); this.group.add(r); this.rooms.push(r); this.updaters.push((t) => { if (r.visible) update(t); }); }
+  /** The open topic, for the screen in the data hall, and whether movement is switched off. */
+  topic: string | null = null; still = false;
   gardens: Garden[] = []; anchors!: Anchors;
   line33: Wire[] = []; line11: Wire[] = []; stacks: THREE.Vector3[] = [];
   private site(...fns: ((k: Kit) => void)[]) { for (const f of fns) { const k = new Kit(this.mats, this.wires); f(k); this.group.add(k.build()); if (k.cars.length) this.group.add(parkCars(this.mats, k.cars)); this.land.paint((g, c) => { for (const { p, hard } of k.feet) for (const [x, s] of [[g, hard ? '#77766f' : '#a19e96'], [c, 'rgb(240,0,0)']] as const) { x.fillStyle = s; x.beginPath(); p.forEach((q, i) => (i ? x.lineTo(q.x, q.z) : x.moveTo(q.x, q.z))); x.closePath(); x.fill(); } }); } }
@@ -144,6 +150,7 @@ export class World {
     if (this.mats) { this.mats.lamp.emissiveIntensity = L.lamps * 7; this.mats.beacon.emissiveIntensity = 0.6 + L.lamps * 9; this.mats.windowLit.emissiveIntensity = L.lamps * 2.2; }
     // Indoors: a white strip light, and the window's glow while there is daylight.
     indoor.uLampC.value.set('#fff0da').multiplyScalar(theme === 'dark' ? 9 : 11); indoor.uWinC.value.set(theme === 'dark' ? '#ff9a5a' : '#cfe0f2').multiplyScalar(theme === 'dark' ? 0.5 : 5); indoor.uSkyIn.value = theme === 'dark' ? 0.6 : 0.5;
+    hallLight.uLampC.value.set('#eef4ff').multiplyScalar(74); hallLight.uWinC.value.set('#bfe8d6').multiplyScalar(13); hallLight.uSkyIn.value = theme === 'dark' ? 1.6 : 0.75;
     this.shadowKey = '';
   }
 
@@ -156,7 +163,7 @@ export class World {
   /** Point the shadow map at whatever the camera is studying. */
   update(t: number, cam: THREE.PerspectiveCamera, target: THREE.Vector3, px: number) {
     air.uTime.value = t; thin.uPx.value = (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))) / px;
-    const inside = inRoom(cam.position), d = cam.position.distanceTo(target), rad = inside ? 5.6 : THREE.MathUtils.clamp(d * 0.95, 45, 1500), q = Math.pow(2, Math.round(Math.log2(rad) * 2) / 2);
+    const inside = roomAt(cam.position), d = cam.position.distanceTo(target), rad = inside ? inside.rad : THREE.MathUtils.clamp(d * 0.95, 45, 1500), q = Math.pow(2, Math.round(Math.log2(rad) * 2) / 2);
     const f = target.clone(), grid = q / 6; f.set(Math.round(f.x / grid) * grid, Math.round(f.y / grid) * grid, Math.round(f.z / grid) * grid);
     const key = [f.x, f.y, f.z, q, this.theme].join(), sh = this.sun.shadow;
     if (key !== this.shadowKey) {
@@ -164,7 +171,7 @@ export class World {
       sh.normalBias = q / 900; sh.bias = inside ? -0.000006 : -0.0004; this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(LOOKS[this.theme].sky.sun, 1800); this.sun.target.updateMatrixWorld(); sh.needsUpdate = true;
     }
     if (this.veg?.update(cam.position, target)) sh.needsUpdate = true; this.veg?.grassAt(cam);
-    if (this.room) { const near = cam.position.distanceTo(this.room.userData.at ??= new THREE.Vector3(5175, 34, 339)) < 260; if (near !== this.room.visible) { this.room.visible = near; sh.needsUpdate = true; } }
+    const near = Math.hypot(cam.position.x - 5130, cam.position.y - 34, cam.position.z - 325) < 300; if (near !== this.near) { this.near = near; for (const r of this.rooms) r.visible = near; sh.needsUpdate = true; }
     if (this.thinOut(cam)) sh.needsUpdate = true;
     if (this.lite) { if (this.lite.update(cam, thin.uPx.value, this.thrift)) sh.needsUpdate = true; this.farm.pick(cam.position, this.lite.frustum); }
     for (const u of this.updaters) u(t, cam);

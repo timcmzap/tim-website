@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import type { World } from '../world/world';
 import { ground, curve, L400, L132, L33, L11, NORTH, NUC } from '../world/plan';
-import { VOLTAGES, TIES } from '../data/voltages';
+import { READINGS, VOLTAGES, TIES } from '../data/voltages';
 import { billBreakdown } from '../data/billBreakdown';
 import { nodeById } from '../data/content';
 
@@ -79,7 +79,7 @@ const PAYEES: { seg: string; to: string; side?: number }[] = [
 ];
 
 export class Overlay {
-  scene = new THREE.Scene(); private sets: Record<'physical' | 'money' | 'who', Flow[]> = { physical: [], money: [], who: [] };
+  scene = new THREE.Scene(); private sets: Record<'physical' | 'data' | 'money' | 'who', Flow[]> = { physical: [], data: [], money: [], who: [] };
   constructor(w: World) {
     const V = VOLTAGES, P = this.sets.physical, add = (set: Flow[], f: Flow) => { set.push(f); this.scene.add(f.mesh); };
     const line = (wires: V3[][], o: Opt, flip = false) => wires.forEach((x) => { if (x.length > 1) add(P, ribbon(flip ? [...x].reverse() : x, o)); });
@@ -104,12 +104,19 @@ export class Overlay {
     add(M, corridor(along([...L400], 0, 24), 62, seg('tnuos').color, 'tnuos')); add(M, corridor(along([...NORTH], 0, 24), 62, seg('tnuos').color, 'tnuos')); add(M, corridor(along([...NUC], 0, 24), 62, seg('tnuos').color, 'tnuos'));
     add(M, corridor(along([...L132], 0, 16), 34, seg('duos').color, 'duos')); add(M, corridor(along([...L33], 0, 12), 20, seg('duos').color, 'duos')); add(M, corridor(along([...L11], 0, 12), 16, seg('duos').color, 'duos'));
 
+    // Readings on their way to the data hall. The line starts at the topic's marker, so each can be traced to its meter.
+    const Q = this.sets.data, hall = v(5090, land(5090, 322) + 11, 322), send = (from: V3, k: keyof typeof READINGS, key: string, side = 0) => add(Q, ribbon(arc(from, hall, undefined, side), { color: READINGS[k].color, px: k === 'site' ? 3 : 3.4, speed: 300, gap: 150, ghost: 0.3, key, base: 0.5 }));
+    for (const id of ['offshore-wind', 'nuclear', 'gas-generation', 'interconnectors', 'grid-supply-point']) send(pinPoint(id), 'plant', 'two-meters adding-up');
+    for (const id of ['embedded-generation', 'anaerobic-digestion']) send(pinPoint(id), 'site', 'two-meters data-service data-platform');
+    for (const [x, z] of [[4350, -250], [4480, -330], [4600, -190], [4700, -300], [4830, -120], [4560, 20], [5262, 430], [5385, 430], [5357, 326], [5215, 322]]) send(v(x, land(x, z) + 9, z), 'site', 'two-meters data-service data-platform metering-service');
+    send(pinPoint('supplier'), 'trades', 'contracted-used imbalance-bill settlement-runs', 0.08);
+
     const W = this.sets.who, tie = (a: string, b: string, k: keyof typeof TIES) => add(W, ribbon(arc(pinPoint(a), pinPoint(b), 60), { color: TIES[k].color, px: 3, dash: 40, gap: 200, speed: 60, ghost: 0.4, key: `${a} ${b}`, base: 0.85 }));
     tie('desnz', 'neso', 'owns'); tie('desnz', 'lccc', 'owns'); tie('ofgem', 'neso', 'regulates'); tie('ofgem', 'network-owners', 'regulates'); tie('ofgem', 'codes', 'regulates'); tie('ofgem', 'elexon', 'regulates');
   }
 
   /** Choose what is showing. With a topic open, its own flow stays bright and the rest step back. */
-  show(set: 'physical' | 'money' | 'who' | null, active: string | null) {
+  show(set: 'physical' | 'data' | 'money' | 'who' | null, active: string | null) {
     for (const [k, list] of Object.entries(this.sets)) { const match = !!active && list.some((f) => f.key.split(' ').includes(active)); for (const f of list) { const mine = !!active && f.key.split(' ').includes(active); f.want = k !== set ? 0 : !active || mine ? 1 : f.area ? 0 : match || k !== 'physical' ? 0.16 : 1; } }
   }
   update(t: number, dt: number, cam: THREE.PerspectiveCamera, px: number, res: THREE.Vector2, d: THREE.Texture, snap: boolean) {

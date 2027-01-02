@@ -70,10 +70,11 @@ export default function ContentArticle() {
     <div className="uem-article">
       <header className="uem-lede">
         <h2 id="the-written-version" tabIndex={-1} ref={title}>The written version</h2>
-        <p>Everything on the map, in the same two parts. <a href="#physical-layer">Physical</a> covers the equipment and how it works. <a href="#commercial-layer">Commercial</a> covers who is paid and who decides.</p>
+        <p>Everything on the map, in the same three parts. <a href="#physical-layer">Physical</a> covers the equipment and how it works. <a href="#data-layer">Data</a> covers what happens to a meter reading. <a href="#commercial-layer">Commercial</a> covers who is paid and who decides.</p>
       </header>
       <Part mode="physical" n={1} />
-      <Part mode="commercial" n={2} />
+      <Part mode="data" n={2} />
+      <Part mode="commercial" n={3} />
       <footer className="uem-colophon">
         <p>{content.length} topics. {recent} were checked against their source on {formatDate(dates[dates.length - 1])}; each one shows its own date. Figures move, so follow the source before relying on one. {scaleNote}</p>
       </footer>

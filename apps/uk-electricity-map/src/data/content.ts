@@ -1,14 +1,15 @@
 /**
- * CONTENT — index of the two layers, and how they are arranged on the page.
+ * CONTENT — index of the three layers, and how they are arranged on the page.
  *
- * The words live in physical.ts and commercial.ts. Nothing in the scene or the
+ * The words live in physical.ts, readings.ts and commercial.ts. Nothing in the scene or the
  * interface contains explanatory prose beyond labels and the notes below.
  */
 import type { ContentNode, Lens, Mode } from './types';
 import { physical } from './physical';
+import { readings } from './readings';
 import { commercial } from './commercial';
 
-export const content: ContentNode[] = [...physical, ...commercial];
+export const content: ContentNode[] = [...physical, ...readings, ...commercial];
 
 /** The honest small print about the model itself. Shown under the map, and in the written version. */
 export const scaleNote =
@@ -21,6 +22,13 @@ export const layers: Record<Mode, { title: string; tour: string; blurb: string; 
     blurb: 'Generation, networks and the kit in between',
     intro:
       'What the grid is made of and how it works, from a wind farm in the North Sea to a meter on an industrial estate. Voltage is the thread: up for the long haul, then down in steps.',
+  },
+  data: {
+    title: 'Data',
+    tour: 'Follow the data',
+    blurb: 'Who reads the meter, and how readings become a bill',
+    intro:
+      'The step between the power and the money. Meters record every half hour, companies collect and check the readings, and Elexon uses them to work out which supplier owes what.',
   },
   commercial: {
     title: 'Commercial',
@@ -54,6 +62,16 @@ export const sections: { id: string; mode: Mode; title: string; intro: string; n
     nodeIds: ['site-supply', 'behind-the-meter'],
   },
   {
+    id: 'collecting', mode: 'data', title: 'From the meter to Elexon',
+    intro: 'Who takes the reading, who checks it and how it travels.',
+    nodeIds: ['two-meters', 'metering-service', 'data-service', 'data-platform'],
+  },
+  {
+    id: 'settling', mode: 'data', title: 'Settling up',
+    intro: 'How millions of readings become one sum for each supplier, and why it is worked out more than once.',
+    nodeIds: ['adding-up', 'contracted-used', 'imbalance-bill', 'settlement-runs'],
+  },
+  {
     id: 'buying', mode: 'commercial', title: 'Buying electricity',
     intro: 'The customer, the supplier and the contract between them.',
     nodeIds: ['the-bill', 'supplier', 'contract-types', 'brokers', 'contract-lifecycle'],
@@ -80,10 +98,12 @@ export const sections: { id: string; mode: Mode; title: string; intro: string; n
   },
 ];
 
-const stops: Record<Mode, ContentNode[]> = {
-  physical: content.filter((n) => n.mode === 'physical' && n.stop).sort((a, b) => a.stop! - b.stop!),
-  commercial: content.filter((n) => n.mode === 'commercial' && n.stop).sort((a, b) => a.stop! - b.stop!),
-};
+const tour = (mode: Mode) => content.filter((n) => n.mode === mode && n.stop).sort((a, b) => a.stop! - b.stop!);
+const stops: Record<Mode, ContentNode[]> = { physical: tour('physical'), data: tour('data'), commercial: tour('commercial') };
+/** The layers in order, and the one each tour leads on to. */
+export const ORDER: Mode[] = ['physical', 'data', 'commercial'];
+export const after = (m: Mode): Mode => ORDER[(ORDER.indexOf(m) + 1) % ORDER.length];
+
 /** Stops on a layer's guided tour, in order. */
 export const tourFor = (mode: Mode) => stops[mode];
 
@@ -91,4 +111,7 @@ const byId = new Map(content.map((n) => [n.id, n]));
 export const nodeById = (id: string | null | undefined) => (id ? byId.get(id) : undefined);
 
 /** Topics that have a marker on the map for a given layer and lens. */
-export const pinsFor = (mode: Mode, lens: Lens) => content.filter((n) => n.mode === mode && (mode === 'physical' || n.lens === lens));
+export const pinsFor = (mode: Mode, lens: Lens) => content.filter((n) => n.mode === mode && (mode !== 'commercial' || n.lens === lens));
+
+/** The topic on another layer that shares this one's place, whichever of the two names the other. */
+export const counterpart = (id: string | null | undefined, mode: Mode) => { const n = nodeById(id), m = nodeById(n?.mirror); return !n ? undefined : m?.mode === mode ? m : content.find((x) => x.mode === mode && x.mirror === n.id); };

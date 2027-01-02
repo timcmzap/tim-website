@@ -20,3 +20,11 @@ export const TIES = {
   owns: { label: 'Owned by government', color: '#E07A3F' },
   regulates: { label: 'Licensed or overseen by Ofgem', color: '#3F7FD6' },
 } as const;
+
+/** What is travelling on the data layer. */
+export const READINGS = {
+  site: { label: 'Readings from customers’ meters', color: '#34C78A' },
+  plant: { label: 'Readings from power stations and the grid', color: '#6DB4FF' },
+  trades: { label: 'What suppliers have bought', color: '#ECD35E' },
+} as const;
+export const nodeReading: Record<string, keyof typeof READINGS> = { 'two-meters': 'plant', 'contracted-used': 'trades', 'imbalance-bill': 'trades' };

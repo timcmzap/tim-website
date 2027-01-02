@@ -7,7 +7,7 @@ export default function App() {
     <main className="uem">
       <header className="uem-hero">
         <h1>How UK business electricity works</h1>
-        <p className="lead">One landscape, two layers. The physical layer follows power from a wind farm to a factory. The commercial layer follows the money back.</p>
+        <p className="lead">One landscape, three layers. Follow the power from a wind farm to a factory, follow the meter data to Elexon, then follow the money back.</p>
       </header>
       <MapStage />
     </main>

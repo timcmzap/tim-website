@@ -15,7 +15,7 @@ import { WINDOW } from './meterroom';
 
 export type Anchors = { roof: THREE.Vector3; meter: THREE.Vector3; intake: THREE.Vector3; battery: THREE.Vector3; ev: THREE.Vector3; office: THREE.Vector3 };
 
-type Unit = { x: number; z: number; w: number; d: number; h: number; c: string; trim: string; rot: number; bays: number; dock?: number; pv?: boolean; office?: number; sign?: string; lit?: boolean };
+type Unit = { x: number; z: number; w: number; d: number; h: number; c: string; trim: string; rot: number; bays: number; dock?: number; pv?: boolean; office?: number; sign?: string; name?: string; lit?: boolean };
 function unit(k: Kit, u: Unit, seed: number) {
   const m = k.m, r = rng(seed), { w, d, h } = u;
   k.at(v(u.x, 0, u.z), u.rot, () => {
@@ -34,7 +34,7 @@ function unit(k: Kit, u: Unit, seed: number) {
     for (let i = 0; i < 4; i++) { const x = -w * 0.34 + i * w * 0.2, z = -d / 2 + sw * 0.22; k.box(m.galv, 2.2, 1.3, 1.5, x, h, z, '#c4c9ca'); k.cyl(m.darkSteel, 0.45, 0.45, 0.1, x, h + 1.3, z, 14); }
     // Two-storey glazed office corner.
     k.at(v(-w / 2 + ow / 2, 0, d / 2 + 0.6), 0, () => { const H = 7.2; k.box(m.concrete, ow, 0.3, 1.6, 0, 0, 0, '#9b9d9c'); for (let fl = 0; fl < 2; fl++) for (let i = 0; i < Math.round(ow / 1.4); i++) { const bw = ow / Math.round(ow / 1.4), x = -ow / 2 + bw * (i + 0.5); k.box(r() < 0.6 ? m.windowLit : m.window, bw - 0.07, 2.65, 0.05, x, 0.4 + fl * 3.4, 0.62); k.box(m.paint, 0.07, H - 0.3, 0.12, x - bw / 2, 0.3, 0.64, '#3c4348'); } for (const y of [0.3, 1.35, 3.05, 3.75, 4.75, 6.45]) k.box(m.paint, ow, 0.08, 0.12, 0, y, 0.64, '#3c4348'); k.box(m.clad, ow, 0.62, 0.1, 0, 3.1, 0.62, u.trim); k.box(m.clad, ow + 0.3, 0.9, 1.7, 0, 6.5, 0, u.trim); for (const s of [-1, 1]) k.box(m.clad, 0.3, H, 1.5, s * (ow / 2 + 0.05), 0, 0, u.trim); k.box(m.paint, 3.4, 0.16, 1.9, 0, 2.95, 1.4, '#3c4348'); for (const s of [-1.5, 1.5]) k.cyl(m.galv, 0.06, 0.06, 2.95, s, 0, 2.2, 8); k.box(m.glass, 1.9, 2.4, 0.06, 0, 0.3, 0.66); });
-    if (u.sign) { const t = T.text((g, W, H) => { g.fillStyle = '#eef1f1'; g.fillRect(0, 0, W, H); g.fillStyle = '#233a4a'; g.font = `600 ${H * 0.56}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(u.sign!, W / 2, H / 2 + 4); }, 512, 96); signs.push({ t, at: k.world(v(-w / 2 + ow + 8, h - 1.75, d / 2 + 0.2)), rot: u.rot, w: 9, h: 1.7 }); }
+    if (u.sign ?? u.name) { const t = T.text((g, W, H) => { g.fillStyle = '#eef1f1'; g.fillRect(0, 0, W, H); g.fillStyle = '#233a4a'; g.font = `600 ${H * 0.56}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((u.sign ?? u.name)!, W / 2, H / 2 + 4); }, 512, 96); signs.push({ t, at: k.world(v(-w / 2 + ow + 8, h - 1.75, d / 2 + 0.2)), rot: u.rot, w: 9, h: 1.7 }); }
   });
 }
 type Sign = { t: THREE.Texture; at: THREE.Vector3; rot: number; w: number; h: number };
@@ -58,7 +58,7 @@ export function estate(k: Kit): { anchors: Anchors; signs: THREE.Group; trees: [
     // Plots: customer first, then the neighbours.
     const yard = (x: number, z: number, w: number, d: number) => k.slab(m.asphalt, w, d, x, 0.03, z); yard(5212, 316, 130, 146 - 14); yard(5085, 316, 100, 128); yard(5356, 318, 142, 128); yard(5200, 424, 230, 66); yard(5372, 424, 110, 66);
     unit(k, { x: 5215, z: 322, w: 84, d: 44, h: 10.4, c: '#c9cfd0', trim: '#2d4a5e', rot: Math.PI, bays: 2, dock: 4, pv: true, office: 22, sign: 'YOUR BUSINESS' }, 1);
-    unit(k, { x: 5090, z: 322, w: 60, d: 42, h: 9, c: '#8e999d', trim: '#4a5257', rot: Math.PI, bays: 2, dock: 3 }, 2);
+    unit(k, { x: 5090, z: 322, w: 60, d: 42, h: 9, c: '#8e999d', trim: '#4a5257', rot: Math.PI, bays: 2, dock: 3, name: 'DATA HALL' }, 2);
     unit(k, { x: 5357, z: 326, w: 104, d: 50, h: 12, c: '#dcdfde', trim: '#3f5f4a', rot: Math.PI, bays: 2, dock: 6 }, 3);
     unit(k, { x: 5150, z: 430, w: 70, d: 30, h: 8, c: '#a9b2b0', trim: '#6b2f2c', rot: 0, bays: 1, dock: 4 }, 4); unit(k, { x: 5262, z: 430, w: 80, d: 30, h: 8.5, c: '#7d8a92', trim: '#39424a', rot: 0, bays: 1, dock: 5 }, 5); unit(k, { x: 5385, z: 430, w: 64, d: 32, h: 9, c: '#c4c7c2', trim: '#77603a', rot: 0, bays: 1, dock: 3 }, 6);
     // Customer: car park with chargers, delivery bay, intake substation and battery.

@@ -414,13 +414,13 @@ export const commercial: ContentNode[] = [
     summary:
       'Power flows according to physics and takes no notice of who sold it to whom. Settlement sorts out the money afterwards. For each half hour, Elexon compares what every supplier’s customers used with what the supplier had contracted, and prices the difference. Large sites have long been settled on their real half-hourly readings. Smaller ones were spread across the day using an average profile. Market-wide Half Hourly Settlement replaces those profiles with actual data for everyone. By early December 2026 about 80% of meters had moved, and migration is due to finish on 7 May 2027. Suppliers will then see the true cost of when each customer uses power.',
     deeper:
-      'The timetable is changing too. Final reconciliation has taken up to 14 months, so errors arrived long after a budget had closed. The new schedule brings that down to four, with cutover planned for 2 July 2027. For customers the effect is more tariffs that vary by time of day, and a clearer reward for load that can move.',
+      'The timetable is changing too. Final reconciliation has taken up to 14 months, so errors arrived long after a budget had closed. For any day from 1 October 2026 it takes seven, and a cut to four is due to be decided in March 2027. For customers the effect is more tariffs that vary by time of day, and a clearer reward for load that can move.',
     jargon: [
       { term: 'BSC', plain: 'Balancing and Settlement Code: the rulebook for settlement.' },
       { term: 'MHHS', plain: 'Market-wide Half Hourly Settlement: the move to real half-hourly data for all meters.' },
       { term: 'Reconciliation', plain: 'Re-running settlement as better meter data arrives.' },
     ],
-    mirror: 'site-supply',
+    mirror: 'settlement-runs',
     relatedIds: ['elexon', 'mpan', 'balancing-mechanism', 'mop'],
     source: 'https://www.mhhsprogramme.co.uk/programme-information/key-programme-milestones',
     sourceLabel: 'MHHS Programme, Key milestones; Elexon news, December 2026',

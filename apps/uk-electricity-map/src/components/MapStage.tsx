@@ -1,7 +1,8 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { hasWebGL, useLayout, useReducedMotion, useTheme } from '../hooks';
 import { useStore } from '../store';
-import { layers, scaleNote } from '../data/content';
+import { ORDER, layers, scaleNote } from '../data/content';
+import type { Mode } from '../data/types';
 import Panel from './Panel';
 import Pins from './Pins';
 import { Key, LayerSwitch, LiveRegion, Tools, TourBar } from './Controls';
@@ -62,7 +63,7 @@ export default function MapStage() {
   };
 
   // On a phone the tour is the better first experience, so start with it. Coming back, carry on where you were.
-  const go = (mode: 'physical' | 'commercial') => {
+  const go = (mode: Mode) => {
     const s = useStore.getState(), back = s.ready && s.mode === mode && (s.activeId || s.touring); setMode(mode); start();
     if (failed) rebuild();
     if (!phone) return;
@@ -82,7 +83,7 @@ export default function MapStage() {
               <>
                 <h2>{started ? 'Go back into the map' : 'Choose a layer to start with'}</h2>
                 <div className="uem-poster__choices">
-                  {(['physical', 'commercial'] as const).map((m) => (
+                  {ORDER.map((m) => (
                     <button key={m} className="uem-choice" onClick={() => go(m)}><strong>{layers[m].title}</strong><span>{layers[m].blurb}</span></button>
                   ))}
                 </div>

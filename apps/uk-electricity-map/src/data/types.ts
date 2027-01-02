@@ -1,12 +1,12 @@
 /**
  * Shared types for the map's content.
  *
- * Kept apart from the copy so physical.ts and commercial.ts stay as close to
+ * Kept apart from the copy so physical.ts, readings.ts and commercial.ts stay as close to
  * pure prose as possible. If you are here to edit words, open those instead.
  */
 
-/** The two layers. Every topic belongs to exactly one of them. */
-export type Mode = 'physical' | 'commercial';
+/** The three layers, in the order they are followed. Every topic belongs to exactly one of them. */
+export type Mode = 'physical' | 'data' | 'commercial';
 
 /** Inside the commercial layer: where the money goes, or who is responsible. */
 export type Lens = 'money' | 'who';
@@ -26,8 +26,8 @@ export type ContentNode = {
   tag?: string;
   /** Position on this layer's guided tour, if it has one. */
   stop?: number;
-  /** Camera and target in metres. Heights are above local ground (or sea level). `inside` keeps the camera within the meter room. */
-  view: { pos: Vec3; target: Vec3; fov?: number; inside?: boolean };
+  /** Camera and target in metres. Heights are above local ground (or sea level). `inside` keeps the camera in the room, and is how far back it may go. */
+  view: { pos: Vec3; target: Vec3; fov?: number; inside?: number };
   /** Marker position: x, height above ground, z. A stalk drops to the ground from it. */
   pin: Vec3;
   /** Headline numbers, shown as a small table above the text. */
@@ -38,7 +38,7 @@ export type ContentNode = {
   deeper?: string;
   /** Terms defined where they are first needed. */
   jargon?: { term: string; plain: string }[];
-  /** The topic on the other layer that shares this piece of infrastructure. */
+  /** A topic on another layer that shares this piece of infrastructure. */
   mirror?: string;
   relatedIds?: string[];
   source: string;

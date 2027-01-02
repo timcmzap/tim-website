@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Lens, Mode } from './data/types';
-import { nodeById, tourFor } from './data/content';
+import { counterpart, nodeById, tourFor } from './data/content';
 
 type State = {
   /** Which layer is showing. */
@@ -50,12 +50,11 @@ export const useStore = create<State>((set, get) => ({
   homeTick: 0,
 
   // Switching layer keeps you in the same place: if the open topic has a
-  // counterpart on the other layer, that is what opens.
+  // counterpart on the new layer, that is what opens.
   setMode: (mode) => {
     const s = get();
     if (s.mode === mode) return;
-    const other = nodeById(nodeById(s.activeId)?.mirror);
-    const to = other?.mode === mode ? other : undefined;
+    const to = counterpart(s.activeId, mode);
     set({ mode, touring: false, activeId: to?.id ?? null, lens: to?.lens ?? (mode === 'commercial' ? 'money' : s.lens) });
   },
   setLens: (lens) => set({ lens, activeId: null, touring: false }),

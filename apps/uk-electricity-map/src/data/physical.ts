@@ -476,7 +476,7 @@ export const physical: ContentNode[] = [
     title: 'The half-hourly meter, and what sits behind it',
     short: 'Half-hourly meter',
     tag: 'Solar, battery and EV behind it',
-    view: { pos: [5174.8, 1.575, 337.83], target: [5174.915, 1.512, 337.13], fov: 42, inside: true },
+    view: { pos: [5174.8, 1.575, 337.83], target: [5174.915, 1.512, 337.13], fov: 42, inside: 2.3 },
     pin: [5215, 45, 322],
     facts: [
       { k: 'Readings', v: '48 a day, one every half hour' },

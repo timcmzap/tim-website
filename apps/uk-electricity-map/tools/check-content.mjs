@@ -19,8 +19,8 @@ for (const n of content) {
   const words = n.summary.split(/\s+/).length; if (words < 70 || words > 150) bad.push(`${n.id} summary is ${words} words`);
   if (!/^https:\/\//.test(n.source) || !/^\d{4}-\d\d-\d\d$/.test(n.verifiedOn)) bad.push(`${n.id} source or date`);
 }
-for (const m of ['physical', 'commercial']) tourFor(m).forEach((n, i) => { if (n.stop !== i + 1) bad.push(`${m} tour: ${n.id} is stop ${n.stop}, expected ${i + 1}`); });
+for (const m of ['physical', 'data', 'commercial']) tourFor(m).forEach((n, i) => { if (n.stop !== i + 1) bad.push(`${m} tour: ${n.id} is stop ${n.stop}, expected ${i + 1}`); });
 const total = billBreakdown.segments.reduce((a, s) => a + s.percent, 0); if (total !== 100) bad.push(`bill totals ${total}%`);
 for (const s of billBreakdown.segments) if (!ids.has(s.nodeId)) bad.push(`bill links to missing ${s.nodeId}`);
 if (bad.length) { console.error('\n  ✗ content check failed:\n    ' + bad.join('\n    ') + '\n'); process.exit(1); }
-console.log(`  ✓ ${content.length} topics (${tourFor('physical').length} + ${tourFor('commercial').length} tour stops), links and bill all consistent.`);
+console.log(`  ✓ ${content.length} topics (${tourFor('physical').length} + ${tourFor('data').length} + ${tourFor('commercial').length} tour stops), links and bill all consistent.`);
